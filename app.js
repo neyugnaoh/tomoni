@@ -691,24 +691,12 @@ function go(h) { location.hash = h; }
 function cycleTheme() {
   const next = { paper: "dark", dark: "eink", eink: "pencil", pencil: "paper" };
   setTheme(next[THEME] || "paper");
-  const btn = document.getElementById("themeToggleBtn");
+  const btn = document.getElementById("topbarThemeBtn");
   if (btn) btn.textContent = THEME_ICON[THEME] || "◑";
 }
 const THEME_ICON = { paper: "☀", dark: "●", eink: "◻", pencil: "✏" };
 
-function ensureThemeToggle() {
-  if (document.getElementById("themeToggleBtn")) return;
-  const btn = document.createElement("button");
-  btn.id = "themeToggleBtn";
-  btn.className = "theme-toggle-fab";
-  btn.setAttribute("aria-label", "cycle theme");
-  btn.onclick = cycleTheme;
-  btn.textContent = THEME_ICON[THEME] || "◑";
-  document.body.appendChild(btn);
-}
-
 function route() {
-  ensureThemeToggle();
   const h = location.hash.replace(/^#/, "") || "/";
   let m;
   if ((m = h.match(/^\/lesson\/(-?\d+)$/))) return renderIntro(parseInt(m[1], 10));
@@ -752,8 +740,7 @@ function hubHeader() {
 }
 function bindHub() { const s = document.getElementById("settingsBtn"); if (s) s.onclick = () => go("/settings"); }
 function topbarMin(title, back = "/") {
-  // Inline onclick so the back button works without a separate bindBack call.
-  return `<div class="topbar-min"><button class="icon-btn" aria-label="back" onclick="go('${back}')">${ICON.back}</button><span class="title">${esc(title)}</span><span class="spacer"></span></div>`;
+  return `<div class="topbar-min"><button class="icon-btn" aria-label="back" onclick="go('${back}')">${ICON.back}</button><span class="title">${esc(title)}</span><span class="spacer"></span><button class="icon-btn topbar-theme-btn" aria-label="theme" onclick="cycleTheme()" id="topbarThemeBtn">${THEME_ICON[THEME] || "◑"}</button></div>`;
 }
 
 /* -------------------------------------------------------------------- HUB (home) */

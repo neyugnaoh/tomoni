@@ -111,6 +111,46 @@ html[data-theme="pencil"] .lcell:active .sq { transform: translateY(1px); }
 html[data-theme="pencil"] .lcell.done .sq::after { border-color: var(--vermilion); }
 html[data-theme="pencil"] .lcell.special .sq::after { border-color: var(--indigo); }
 
+/* ============================================================================
+ * E-ink theme — optimised for Boox/Kindle-style reflective displays with no
+ * backlight. Principles: pure black/white contrast, no animations, no colour
+ * distinctions, no blur/composite effects, thick visible strokes.
+ * ==========================================================================*/
+html[data-theme="eink"] {
+  --paper: #ffffff; --card: #f5f5f5; --ink: #000000; --sumi: #000000;
+  --gray: #555555; --line: #aaaaaa; --line-soft: #cccccc;
+  --celadon: #eeeeee; --celadon-line: #888888; --celadon-cross: #dddddd;
+  --vermilion: #000000; --vermilion-soft: #dddddd;
+  --indigo: #000000; --indigo-d: #333333; --indigo-soft: #e8e8e8;
+  --gold: #555555;
+  --on-accent: #ffffff;
+  --canvas-bg: #ffffff; --canvas-ink: #000000; --canvas-grid: #888888;
+  color-scheme: light;
+}
+/* Strip every animation and transition globally for e-ink */
+html[data-theme="eink"] *, html[data-theme="eink"] *::before, html[data-theme="eink"] *::after {
+  animation-duration: 0s !important;
+  transition-duration: 0s !important;
+}
+/* Remove blur/composite overlays */
+html[data-theme="eink"] .wrt-picker-footer { backdrop-filter: none; }
+html[data-theme="eink"] .wrt-hint-bar { border-width: 2px; }
+/* Thicker, fully visible guide strokes handled via wrtUpdateGuide opacity values.
+   Bump flash feedback to border-only (thicker) — no colour, just weight. */
+html[data-theme="eink"] .wrt-flash-ok  { outline: 4px solid #000 !important; }
+html[data-theme="eink"] .wrt-flash-err { outline: 4px dashed #000 !important; }
+/* High-contrast canvas grid */
+html[data-theme="eink"] .wrt-canvas { cursor: crosshair; }
+/* Ink-only btn style — no grey fills */
+html[data-theme="eink"] .btn-ink        { background: #000; color: #fff; border-color: #000; }
+html[data-theme="eink"] .btn-ink-outline { border-color: #000; color: #000; }
+html[data-theme="eink"] .btn-ink:active  { background: #333; }
+/* Lesson list: stronger border so rows read clearly without backlight */
+html[data-theme="eink"] .wrt-lesson-row { border-width: 2px; border-color: #aaa; }
+html[data-theme="eink"] .wrt-lesson-all { border-color: #000; border-width: 2.5px; }
+/* E-ink needs larger touch targets */
+html[data-theme="eink"] .wrt-lesson-row { padding: 1rem 1rem; }
+
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; }
 body {
@@ -720,6 +760,18 @@ html[data-theme="pencil"] { --canvas-bg: #f5f0e8; --canvas-ink: #1a1710; --canva
 .wrt-step-title { font-weight: 700; font-size: .95rem; color: var(--ink); }
 .wrt-step-sub { font-size: .82rem; color: var(--gray); margin-top: .1rem; }
 
+/* ---- Floating theme toggle ---- */
+.theme-toggle-fab {
+  position: fixed; bottom: 1.1rem; right: 1rem; z-index: 999;
+  width: 2.4rem; height: 2.4rem; border-radius: 50%;
+  background: var(--card); border: 1.5px solid var(--line);
+  box-shadow: 0 2px 8px rgba(0,0,0,.12);
+  font-size: 1rem; display: grid; place-items: center; cursor: pointer;
+  color: var(--ink); transition: transform .15s;
+}
+.theme-toggle-fab:active { transform: scale(.9); }
+html[data-theme="eink"] .theme-toggle-fab { transition: none; box-shadow: none; border-width: 2px; }
+
 /* ---- Lesson list (write mode entry) ---- */
 .wrt-lesson-list { display: flex; flex-direction: column; gap: .45rem; padding-top: .5rem; }
 .wrt-lesson-row {
@@ -766,19 +818,17 @@ html[data-theme="pencil"] { --canvas-bg: #f5f0e8; --canvas-ink: #1a1710; --canva
 /* Drawing canvas — TRANSPARENT so guide SVG shows through from below */
 .wrt-canvas { position: relative; z-index: 2; display: block; width: 100%; aspect-ratio: 1; background: transparent; cursor: crosshair; touch-action: none; }
 
-/* Hint overlay — reading + meaning on top of everything */
-.wrt-hint-overlay {
-  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
-  padding: .5rem .75rem .4rem;
-  background: color-mix(in srgb, var(--canvas-bg) 88%, transparent);
-  pointer-events: none;
-  border-bottom: 1px solid var(--canvas-grid);
+/* Hint bar — above the canvas, not overlaid on it */
+.wrt-hint-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: .5rem; padding: .4rem .6rem .4rem .8rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
 }
-.wrt-hint-reading { font-family: var(--mincho); font-size: 1.35rem; font-weight: 700; color: var(--ink); line-height: 1.1; }
+.wrt-hint-bar-word { flex: 1; min-width: 0; }
+.wrt-hint-word { line-height: 1.6; }
+.wrt-ruby { font-family: var(--mincho); font-size: 1.35rem; font-weight: 700; color: var(--ink); }
+.wrt-ruby rt { font-size: .55em; font-weight: 400; color: var(--gray); }
 .wrt-hint-meaning { font-size: .82rem; color: var(--gray); margin-top: .1rem; }
-
-/* Sound button — absolute top-right */
-.wrt-sound { position: absolute; top: .45rem; right: .45rem; z-index: 4; }
 
 /* Stroke counter badge — bottom-right corner of canvas */
 .wrt-stroke-badge {

@@ -66,7 +66,7 @@ const I18N = {
     strokeOrder: "Thứ tự nét",
     writePickTitle: "Chọn kanji để luyện", writeSelectAll: "Tất cả", writeSelectNone: "Bỏ chọn",
     writeStartN: (n) => `Luyện ${n} từ →`, writeNoneSelected: "Chọn ít nhất 1 từ",
-    settings: "Cài đặt", language: "Ngôn ngữ", theme: "Giao diện", themePaper: "Giấy", themeDark: "Tối", themePencil: "Bút chì",
+    settings: "Cài đặt", language: "Ngôn ngữ", theme: "Giao diện", themePaper: "Giấy", themeDark: "Tối", themePencil: "Bút chì", themeEink: "E-ink",
     voiceLabel: "Giọng đọc", voiceSub: "Chọn giọng tự nhiên nhất", voiceAuto: "Tự động (tốt nhất)",
     ttsNeural: "Giọng neural (Azure)", ttsNeuralSub: "Giọng tự nhiên qua proxy", ttsVoice: "Giọng", ttsTest: "Nghe thử",
     ttsHelp: "Xem worker/README.md để cài đặt proxy miễn phí.", ttsOk: "Giọng neural OK", ttsErr: "Lỗi kết nối — dùng giọng máy",
@@ -127,7 +127,7 @@ const I18N = {
     writeStep2: "Write the kanji", writeStep2Sub: "Draw on the canvas with stylus or mouse",
     writeStep3: "Grade yourself", writeStep3Sub: "Compare with answer → ✓ or ✗",
     strokeOrder: "Stroke order",
-    settings: "Settings", language: "Language", theme: "Theme", themePaper: "Paper", themeDark: "Dark", themePencil: "Pencil",
+    settings: "Settings", language: "Language", theme: "Theme", themePaper: "Paper", themeDark: "Dark", themePencil: "Pencil", themeEink: "E-ink",
     voiceLabel: "Voice", voiceSub: "Pick the most natural voice", voiceAuto: "Auto (best)",
     ttsNeural: "Neural voice (Azure)", ttsNeuralSub: "Natural voice via your proxy", ttsVoice: "Voice", ttsTest: "Test",
     ttsHelp: "See worker/README.md to set up the free proxy.", ttsOk: "Neural voice OK", ttsErr: "Can't connect — using device voice",
@@ -180,7 +180,7 @@ const I18N = {
     typePh: "ローマ字…", tap: "タップして表示",
     resPass: "クリア！", resFail: "もう少し",
     accuracy: "正答率", words: "語", xp: "XP", backHome: "ホームへ", retry: "もう一度",
-    settings: "設定", language: "言語", theme: "テーマ", themePaper: "和紙", themeDark: "ダーク", themePencil: "鉛筆",
+    settings: "設定", language: "言語", theme: "テーマ", themePaper: "和紙", themeDark: "ダーク", themePencil: "鉛筆", themeEink: "E-ink",
     voiceLabel: "音声", voiceSub: "自然な音声を選択", voiceAuto: "自動（最適）",
     ttsNeural: "ニューラル音声 (Azure)", ttsNeuralSub: "プロキシ経由の自然な音声", ttsVoice: "音声", ttsTest: "試聴",
     ttsHelp: "設定は worker/README.md を参照（無料）。", ttsOk: "ニューラル音声 OK", ttsErr: "接続できません — 端末の音声を使用",
@@ -235,7 +235,7 @@ function save() { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch {
 
 // Theme (paper = Tomoni's native look, dark = Lumina's palette). Shared key name
 // with lumina so the choice feels consistent across the two apps.
-const THEMES = ["paper", "dark", "pencil"];
+const THEMES = ["paper", "dark", "pencil", "eink"];
 let THEME = (typeof document !== "undefined" && document.documentElement.getAttribute("data-theme")) || "paper";
 function setTheme(x) {
   THEME = THEMES.includes(x) ? x : "paper";
@@ -687,7 +687,28 @@ function toast(msg) { const el = document.getElementById("toast"); el.textConten
 /* ------------------------------------------------------------------ router */
 const app = () => document.getElementById("app");
 function go(h) { location.hash = h; }
+
+function cycleTheme() {
+  const next = { paper: "dark", dark: "eink", eink: "pencil", pencil: "paper" };
+  setTheme(next[THEME] || "paper");
+  const btn = document.getElementById("themeToggleBtn");
+  if (btn) btn.textContent = THEME_ICON[THEME] || "◑";
+}
+const THEME_ICON = { paper: "☀", dark: "●", eink: "◻", pencil: "✏" };
+
+function ensureThemeToggle() {
+  if (document.getElementById("themeToggleBtn")) return;
+  const btn = document.createElement("button");
+  btn.id = "themeToggleBtn";
+  btn.className = "theme-toggle-fab";
+  btn.setAttribute("aria-label", "cycle theme");
+  btn.onclick = cycleTheme;
+  btn.textContent = THEME_ICON[THEME] || "◑";
+  document.body.appendChild(btn);
+}
+
 function route() {
+  ensureThemeToggle();
   const h = location.hash.replace(/^#/, "") || "/";
   let m;
   if ((m = h.match(/^\/lesson\/(-?\d+)$/))) return renderIntro(parseInt(m[1], 10));
@@ -730,10 +751,10 @@ function hubHeader() {
     </div></div>`;
 }
 function bindHub() { const s = document.getElementById("settingsBtn"); if (s) s.onclick = () => go("/settings"); }
-function topbarMin(title) {
-  return `<div class="topbar-min"><button class="icon-btn" id="backBtn" aria-label="back">${ICON.back}</button><span class="title">${esc(title)}</span><span class="spacer"></span></div>`;
+function topbarMin(title, back = "/") {
+  // Inline onclick so the back button works without a separate bindBack call.
+  return `<div class="topbar-min"><button class="icon-btn" aria-label="back" onclick="go('${back}')">${ICON.back}</button><span class="title">${esc(title)}</span><span class="spacer"></span></div>`;
 }
-function bindBack(to = "/") { const b = document.getElementById("backBtn"); if (b) b.onclick = () => go(to); }
 
 /* -------------------------------------------------------------------- HUB (home) */
 function vocabSub() {
@@ -807,7 +828,7 @@ function renderLessons() {
     const n = BY_TAG[tag].length;
     return `<button class="tag-pill" data-tag="${esc(tag)}">${esc(tag)}<span class="tag-count">${n}</span></button>`;
   }).join("");
-  app().innerHTML = `${topbarMin(activeSetName())}
+  app().innerHTML = `${topbarMin(activeSetName(), "/vocab")}
     <div class="view">
       <button class="btn btn-ink btn-block practice" id="practiceBtn">
         ${ICON.practice}
@@ -907,7 +928,7 @@ function renderCreate() {
     <span class="wl-en">${esc(w.meaning_en)}</span>
     <button class="icon-btn wl-del" data-i="${i}" aria-label="delete">${ICON.trash}</button>
   </div>`).join("");
-  app().innerHTML = `${topbarMin(t("createSet"))}
+  app().innerHTML = `${topbarMin(t("createSet"), "/sets")}
     <div class="view">
       <input class="finput" id="setName" type="text" autocomplete="off" placeholder="${t("createName")}" value="${esc(CREATE.name)}">
       <div class="section-head" style="text-align:left;margin:1.2rem 0 .5rem">${t("addWord")}</div>
@@ -983,7 +1004,7 @@ async function renderEditSet(id) {
     <div class="wform-row"><input class="finput wef-kanji" placeholder="${t("fKanji")}" value="${esc(w.kanji || "")}"><input class="finput wef-lesson" type="number" min="1" placeholder="${t("fLesson")}" value="${w.lesson || 1}"></div>
     <div class="wform-row"><button class="btn btn-ink wef-save" data-i="${i}">${t("saveWord")}</button><button class="btn btn-ink-outline wef-cancel" data-i="${i}">${t("cancelEdit")}</button></div>
   </div>`;
-  app().innerHTML = `${topbarMin(t("editSet"))}
+  app().innerHTML = `${topbarMin(t("editSet"), "/sets")}
     <div class="view">
       <input class="tts-url" id="setName" type="text" autocomplete="off" value="${esc(meta.name || "")}" placeholder="${t("createName")}">
       <div class="muted" style="font-size:.78rem;margin:.9rem 0 .3rem">${t("addWords")} — ${t("createFormat")}</div>
@@ -1363,7 +1384,7 @@ function renderVocabDetail(id) {
         <div class="vd-srcs">${srcHtml}</div>
       </div>` : "";
   app().innerHTML = `<div class="topbar-min">
-    <button class="icon-btn" id="backBtn" aria-label="back"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="icon-btn" aria-label="back" onclick="go('/lessons')"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
     <span class="title">${esc(w.kanji || w.word)}</span>
     <span class="spacer"></span>
     <button class="icon-btn" id="editBtn" aria-label="edit" title="${esc(t("editWord"))}">${ICON.pencil}</button>
@@ -1448,7 +1469,7 @@ async function renderVocabEdit(id) {
   }).join("");
 
   app().innerHTML = `<div class="topbar-min">
-    <button class="icon-btn" id="backBtn"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="icon-btn" aria-label="back" onclick="go('/word/' + encodeURIComponent('${id}'))"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
     <span class="title">${esc(t("editWord"))}</span>
     <span class="spacer"></span>
     ${!readonly ? `<button class="btn btn-ink" id="veSave" style="font-size:.88rem;padding:.35rem .9rem">${t("saveWord")}</button>` : ""}
@@ -1571,7 +1592,7 @@ function renderTagIntro(tag) {
     const box = S.progress[w.id]?.box || 0;
     return `<div class="wl wl-tap" data-id="${w.id}">${rubyJp(w, "wl-jp")}<div class="wl-right"><span class="wl-en">${esc(w.meaning_en)}</span><span class="wl-lesson-tag">${t("lesson")} ${w.lesson}</span></div><span class="wl-box ${box >= 4 ? "b" : ""}"></span></div>`;
   }).join("");
-  app().innerHTML = `${topbarMin(esc(tag))}
+  app().innerHTML = `${topbarMin(esc(tag), "/lessons")}
     <div class="view intro">
       <div class="big">${esc(tag)}</div>
       <div class="sub">${t("wordsN", ws.length)}</div>
@@ -1594,7 +1615,7 @@ function renderLearn(no) {
   if (LRN.idx >= LRN.order.length) return renderLearnDone(no);
   const w = LRN.order[LRN.idx];
   const pct = Math.round((LRN.idx / LRN.order.length) * 100);
-  app().innerHTML = `${topbarMin(`${t("lesson")} ${no}`)}
+  app().innerHTML = `${topbarMin(`${t("lesson")} ${no}`, `/lesson/${no}`)}
     <div class="session">
       <div class="sess-top"><button class="close-x icon-btn" id="closeX">${ICON.close}</button><div class="progress"><span style="width:${pct}%"></span></div></div>
       <div class="q-area">
@@ -1753,18 +1774,26 @@ function renderWriteSession() {
 
   const w = WRT.pool[WRT.idx];
   const target = w.kanji || w.word;
-  const reading = w.reading || w.romaji || "";
   const pct = Math.round((WRT.idx / WRT.pool.length) * 100);
   const soUrl = strokeOrderUrl(target);
 
   // Render all states at once; reveal is toggled in-place (canvas preserved)
-  app().innerHTML = `${topbarMin(t("writeTitle"))}
+  app().innerHTML = `${topbarMin(t("writeTitle"), "/write")}
     <div class="session">
       <div class="sess-top">
         <button class="close-x icon-btn" id="closeX">${ICON.close}</button>
         <div class="progress"><span style="width:${pct}%"></span></div>
       </div>
       <div class="q-area wrt-area">
+
+        <!-- Word hint above canvas — full word with furigana + meaning + sound -->
+        <div class="wrt-hint-bar">
+          <div class="wrt-hint-bar-word">
+            <div class="wrt-hint-word">${rubyJp(w, "wrt-ruby")}</div>
+            <div class="wrt-hint-meaning">${esc(w.meaning_en)}</div>
+          </div>
+          <button class="icon-btn" id="wrtSound" title="play">${ICON.sound}</button>
+        </div>
 
         <div class="wrt-canvas-wrap">
           <!-- SVG guide underlay — rendered below canvas, pointer-events:none -->
@@ -1773,16 +1802,7 @@ function renderWriteSession() {
           <!-- Drawing canvas — transparent bg so guide shows through -->
           <canvas id="wrtCanvas" class="wrt-canvas"></canvas>
 
-          <!-- Hint overlay — reading + meaning at top of canvas -->
-          <div class="wrt-hint-overlay">
-            <div class="wrt-hint-reading">${esc(reading)}</div>
-            <div class="wrt-hint-meaning">${esc(w.meaning_en)}</div>
-          </div>
-
-          <!-- Sound button top-right -->
-          <button class="icon-btn wrt-sound" id="wrtSound" title="play">${ICON.sound}</button>
-
-          <!-- Stroke counter badge — bottom-right, shown when guide loads -->
+          <!-- Stroke counter badge — bottom-right corner -->
           ${soUrl ? `<div class="wrt-stroke-badge" id="wrtStrokeBadge">
             <span class="wrt-so-label">${esc(t("strokeOrder"))}</span>
             <span class="wrt-so-counter" id="wrtStrokeCounter">…</span>
@@ -1978,6 +1998,12 @@ function wrtUpdateGuide() {
   const css = getComputedStyle(document.documentElement);
   const ink    = css.getPropertyValue("--canvas-ink").trim() || "#211e19";
   const accent = css.getPropertyValue("--indigo").trim() || "#35426d";
+  const eink   = document.documentElement.getAttribute("data-theme") === "eink";
+
+  // E-ink: higher opacity (reflective display, no backlight)
+  const OP = eink
+    ? { done: "0.35", cur: "0.80", future: "0.20" }
+    : { done: "0.14", cur: "0.55", future: "0.07" };
 
   WRT_GUIDE.strokes.forEach(({liveEl}, i) => {
     if (!liveEl) return;
@@ -1988,26 +2014,24 @@ function wrtUpdateGuide() {
     liveEl.classList.remove("wrt-anim");
 
     if (i < WRT_GUIDE.cur) {
-      // completed strokes — very faint, stays visible as reference
       liveEl.setAttribute("stroke", ink);
-      liveEl.setAttribute("stroke-width", "3");
-      liveEl.setAttribute("stroke-opacity", "0.14");
+      liveEl.setAttribute("stroke-width", eink ? "4" : "3");
+      liveEl.setAttribute("stroke-opacity", OP.done);
     } else if (i === WRT_GUIDE.cur) {
-      // current expected stroke — accent, animated draw-in
       liveEl.setAttribute("stroke", accent);
-      liveEl.setAttribute("stroke-width", "5");
-      liveEl.setAttribute("stroke-opacity", "0.55");
-      // Set dasharray length for animation (getTotalLength or fallback 400)
-      const len = (liveEl.getTotalLength ? liveEl.getTotalLength() : 400).toFixed(0);
-      liveEl.style.setProperty("--stroke-len", `${len}px`);
-      // Trigger reflow so animation restarts cleanly
-      void liveEl.getBoundingClientRect();
-      liveEl.classList.add("wrt-anim");
+      liveEl.setAttribute("stroke-width", eink ? "6" : "5");
+      liveEl.setAttribute("stroke-opacity", OP.cur);
+      if (!eink) {
+        // Animated draw-in only for non-eink (animation is harmful on e-ink)
+        const len = (liveEl.getTotalLength ? liveEl.getTotalLength() : 400).toFixed(0);
+        liveEl.style.setProperty("--stroke-len", `${len}px`);
+        void liveEl.getBoundingClientRect();
+        liveEl.classList.add("wrt-anim");
+      }
     } else {
-      // future strokes — barely visible skeleton
       liveEl.setAttribute("stroke", ink);
-      liveEl.setAttribute("stroke-width", "2");
-      liveEl.setAttribute("stroke-opacity", "0.07");
+      liveEl.setAttribute("stroke-width", eink ? "2" : "2");
+      liveEl.setAttribute("stroke-opacity", OP.future);
     }
   });
 
@@ -2169,7 +2193,7 @@ function wrtClearCanvas() {
 
 function renderWriteDone() {
   WRT = null;
-  app().innerHTML = `${topbarMin(t("writeTitle"))}
+  app().innerHTML = `${topbarMin(t("writeTitle"), "/write")}
     <div class="view result">
       <div class="enso">${ENSO}</div>
       <div class="big">${esc(t("writeDone"))}</div>
@@ -2576,6 +2600,7 @@ function renderSettings() {
           <button class="${THEME === "paper" ? "active" : ""}" data-theme="paper">${t("themePaper")}</button>
           <button class="${THEME === "dark" ? "active" : ""}" data-theme="dark">${t("themeDark")}</button>
           <button class="${THEME === "pencil" ? "active" : ""}" data-theme="pencil">${t("themePencil")}</button>
+          <button class="${THEME === "eink" ? "active" : ""}" data-theme="eink">${t("themeEink")}</button>
         </div></div>
         ${jaVoices.length ? `<div class="row"><div><div class="r-label">${t("voiceLabel")}</div><div class="r-sub">${t("voiceSub")}</div></div>
           <select class="voice-sel" id="voiceSel"><option value="">${t("voiceAuto")}</option>${jaVoices.map((v) => `<option value="${esc(v.voiceURI || v.name)}" ${(S.settings.voice === (v.voiceURI || v.name)) ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></div>` : ""}

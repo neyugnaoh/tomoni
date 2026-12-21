@@ -739,6 +739,8 @@ function hubHeader() {
     </div></div>`;
 }
 function bindHub() { const s = document.getElementById("settingsBtn"); if (s) s.onclick = () => go("/settings"); }
+// bindBack is kept as a no-op — back routes are now baked into topbarMin's inline onclick.
+function bindBack() {}
 function topbarMin(title, back = "/") {
   return `<div class="topbar-min"><button class="icon-btn" aria-label="back" onclick="go('${back}')">${ICON.back}</button><span class="title">${esc(title)}</span><span class="spacer"></span><button class="icon-btn topbar-theme-btn" aria-label="theme" onclick="cycleTheme()" id="topbarThemeBtn">${THEME_ICON[THEME] || "◑"}</button></div>`;
 }

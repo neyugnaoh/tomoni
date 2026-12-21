@@ -4,7 +4,7 @@
  * - shell:  stale-while-revalidate (fast load, updates next visit)
  * Bump VERSION when you change cached shell files.
  */
-const VERSION = "jl-v45";
+const VERSION = "jl-v46";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./reading.js",
   "./lib/lifeos-config.js", "./lib/lifeos-link.js",

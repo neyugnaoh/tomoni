@@ -29,7 +29,87 @@
 
   --r: 14px;
   --maxw: 520px;
+  --on-accent: #fff; /* text on indigo/accent surfaces */
 }
+
+/* Dark theme — Tomoni wearing Lumina's dark palette (amber accent). Overrides
+ * the paper vars; since every component uses these vars, the whole app reskins.
+ * Toggle via <html data-theme="dark">. */
+html[data-theme="dark"] {
+  --paper: #0f0f0f; --card: #1a1a1a; --ink: #ededed; --sumi: #e8e6e2;
+  --gray: #9a948a; --line: #2b2b2b; --line-soft: #232323;
+  --celadon: #16211a; --celadon-line: #2c4030; --celadon-cross: #1e2c22;
+  --vermilion: #e2695a; --vermilion-soft: #2a1b18;
+  --indigo: #facc15; --indigo-d: #c9a60f; --indigo-soft: #2a2410;
+  --gold: #e0b64a;
+  --on-accent: #0f0f0f; /* dark text on amber */
+  color-scheme: dark;
+}
+/* A few spots use literal light colors — nudge them for the dark theme. */
+html[data-theme="dark"] .feedback.no { background: #201d18; border-color: #3a342b; }
+html[data-theme="dark"] .feedback.ok { border-color: #3a2420; }
+html[data-theme="dark"] .choice.wrong { background: #201d18; }
+html[data-theme="dark"] .q-pic, html[data-theme="dark"] .c-pic { background: #2a2a2a; }
+
+/* ============================================================================
+ * Pencil theme — hand-drawn sketchbook look. Graphite ink on warm paper,
+ * handwriting fonts, a ruled+grain page, and wobbly borders drawn by the
+ * #pencil SVG filter (on a ::after layer, so text stays crisp).
+ * ==========================================================================*/
+html[data-theme="pencil"] {
+  --paper: #f3efe4; --card: #efe9db; --ink: #37332b; --sumi: #37332b;
+  --gray: #6f685b; --line: #c7bda9; --line-soft: #ddd6c6;
+  --celadon: #e9e3d3; --celadon-line: #c7bda6; --celadon-cross: #ddd4c0;
+  --vermilion: #b0582f; --vermilion-soft: #ecd9c8;
+  --indigo: #37332b; --indigo-d: #2a2721; --indigo-soft: #e2dccd; /* graphite "ink" buttons */
+  --gold: #a6762f;
+  --on-accent: #f3efe4;      /* paper-colored text on graphite */
+  --sans: "Klee One", "Zen Kaku Gothic New", sans-serif;
+  --mincho: "Klee One", "Shippori Mincho", serif;
+  color-scheme: light;
+}
+/* Sketchbook page: faint ruled grid + paper grain. */
+html[data-theme="pencil"] body {
+  background-image:
+    linear-gradient(var(--line-soft) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line-soft) 1px, transparent 1px);
+  background-size: 26px 26px, 26px 26px;
+}
+html[data-theme="pencil"] body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  filter: url(#pencilGrain); opacity: .55; mix-blend-mode: multiply;
+}
+/* Handwritten accents. */
+html[data-theme="pencil"] .brand,
+html[data-theme="pencil"] .section-head,
+html[data-theme="pencil"] .stat,
+html[data-theme="pencil"] .topbar-min .title { font-family: "Caveat", var(--mincho); letter-spacing: .01em; }
+html[data-theme="pencil"] .section-head { font-size: 1.4rem; }
+
+/* Wobbly hand-drawn borders. The element keeps its box but hides its own
+ * border/shadow; a filtered ::after draws the sketchy outline on top. */
+html[data-theme="pencil"] .btn,
+html[data-theme="pencil"] .choice,
+html[data-theme="pencil"] .set-row,
+html[data-theme="pencil"] .goal,
+html[data-theme="pencil"] .tag-pill,
+html[data-theme="pencil"] .lcell .sq {
+  position: relative; border-color: transparent !important; box-shadow: none !important;
+}
+html[data-theme="pencil"] .btn::after,
+html[data-theme="pencil"] .choice::after,
+html[data-theme="pencil"] .set-row::after,
+html[data-theme="pencil"] .goal::after,
+html[data-theme="pencil"] .tag-pill::after,
+html[data-theme="pencil"] .lcell .sq::after {
+  content: ""; position: absolute; inset: 0; border: 2px solid var(--ink);
+  border-radius: inherit; filter: url(#pencil); pointer-events: none;
+}
+/* Active-state press keeps the flat sketch look. */
+html[data-theme="pencil"] .btn:active { transform: translateY(1px); }
+html[data-theme="pencil"] .lcell:active .sq { transform: translateY(1px); }
+html[data-theme="pencil"] .lcell.done .sq::after { border-color: var(--vermilion); }
+html[data-theme="pencil"] .lcell.special .sq::after { border-color: var(--indigo); }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; }
@@ -61,7 +141,7 @@ svg { display: block; }
 .btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--line); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn .ico { width: 1.15rem; height: 1.15rem; }
-.btn-ink { background: var(--indigo); color: #fff; border-color: var(--indigo-d); box-shadow: 0 4px 0 var(--indigo-d); }
+.btn-ink { background: var(--indigo); color: var(--on-accent); border-color: var(--indigo-d); box-shadow: 0 4px 0 var(--indigo-d); }
 .btn-ink:active { box-shadow: 0 0 0 var(--indigo-d); }
 .btn-ink-outline { background: transparent; color: var(--indigo); border-color: var(--indigo); box-shadow: 0 3px 0 var(--indigo); }
 .btn-ink-outline:active { box-shadow: 0 0 0 var(--indigo); }
@@ -260,6 +340,31 @@ ruby rt { font-family: var(--mincho); font-size: .62em; color: var(--gray); lett
 .fc-face { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 1.4rem 1.2rem;
   display: flex; flex-direction: column; align-items: center; gap: .7rem; min-height: 230px; justify-content: center; }
 .fc-hint { font-size: .72rem; color: var(--gray); letter-spacing: .08em; }
+
+/* Learn flip card — 3D card flip on tap */
+.lfc-wrap { perspective: 900px; width: 100%; max-width: 390px; margin: auto; }
+.lfc {
+  position: relative; width: 100%; transform-style: preserve-3d;
+  transition: transform 0.46s cubic-bezier(.4,0,.2,1); cursor: pointer;
+}
+.lfc.flipped { transform: rotateY(180deg); }
+.lfc-front, .lfc-back {
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: var(--card); border: 2px solid var(--line); border-radius: 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .65rem; padding: 1.8rem 1.2rem 1.5rem; text-align: center;
+  min-height: 210px; box-sizing: border-box; width: 100%;
+}
+.lfc-back {
+  position: absolute; top: 0; left: 0;
+  transform: rotateY(180deg);
+  border-color: var(--indigo);
+}
+.lfc-hint { font-size: .72rem; color: var(--gray); letter-spacing: .08em; margin-top: .3rem; }
+.lfc-reading { font-family: var(--mincho); font-size: 1.3rem; color: var(--indigo); font-weight: 700; }
+.lfc-meaning { font-size: 1.15rem; color: var(--ink); font-weight: 500; }
+.lfc-ex { color: var(--gray); font-size: .88rem; border-top: 1px solid var(--line-soft); padding-top: .6rem; width: 100%; margin-top: .2rem; }
+.lfc-sound { color: var(--indigo); margin-top: .15rem; }
 /* Learn-card image: full image shown (never cropped), full inner width, padded
    from the card edges, capped height, no distortion. */
 .learn-pic { width: 100%; height: auto; max-height: 320px; margin-bottom: .4rem;
@@ -313,6 +418,13 @@ ruby rt { font-family: var(--mincho); font-size: .62em; color: var(--gray); lett
 .wl .wl-lesson-tag { font-size: .75rem; color: var(--gray); white-space: nowrap; opacity: .7; }
 .wl .wl-right { flex: 1; display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
 .wl .wl-tags { display: flex; flex-wrap: wrap; gap: .25rem; }
+/* Bridge UI — anything that links out to a Lumina video wears Lumina's amber
+ * accent so it reads as "this came from a video", distinct from Tomoni's indigo. */
+.wl .wl-source { align-self: flex-start; font-size: .72rem; font-weight: 600; color: #7a5c12; text-decoration: none; background: #fdf3cf; border: 1px solid #f2d574; border-radius: 12px; padding: .05rem .5rem; line-height: 1.5; }
+.wl .wl-source:hover { background: #fbe9a8; }
+
+.watch-ctx { display: block; width: fit-content; margin: .7rem auto 0; font-size: .85rem; font-weight: 600; color: #7a5c12; background: #fdf3cf; border: 1px solid #f2d574; border-radius: 12px; padding: .4rem .95rem; text-decoration: none; }
+.watch-ctx:hover { background: #fbe9a8; }
 .wl .wl-box { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .wl .wl-box.b { background: var(--vermilion); }
 .wl-editform { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .8rem; margin: -.2rem 0 .4rem; display: flex; flex-direction: column; gap: .5rem; }
@@ -329,7 +441,7 @@ ruby rt { font-family: var(--mincho); font-size: .62em; color: var(--gray); lett
 .row .r-label { font-weight: 600; } .row .r-sub { font-size: .8rem; color: var(--gray); }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seg button { border: none; background: var(--card); padding: .45rem .7rem; font-size: .85rem; font-weight: 600; color: var(--gray); }
-.seg button.active { background: var(--indigo); color: #fff; }
+.seg button.active { background: var(--indigo); color: var(--on-accent); }
 .voice-sel { font-family: var(--sans); border: 1px solid var(--line); border-radius: 8px; padding: .35rem .5rem; background: var(--card); color: var(--ink); max-width: 56vw; font-size: .85rem; }
 .tts-config { padding: .3rem .2rem .9rem; border-bottom: 1px solid var(--line-soft); }
 .tts-url { width: 100%; font-family: var(--sans); border: 1px solid var(--line); border-radius: 8px; padding: .55rem .6rem; background: var(--card); color: var(--ink); font-size: .9rem; margin-bottom: .6rem; }
@@ -348,7 +460,7 @@ ruby rt { font-family: var(--mincho); font-size: .62em; color: var(--gray); lett
 .nt-big.inkin { animation: inkin .25s ease-out both; }
 .nt-writing { margin-top: 1.1rem; transition: filter .25s ease; }
 .nt-writing.hidden { filter: blur(10px); }
-.speak-big { width: 88px; height: 88px; border-radius: 24px; background: var(--indigo); color: #fff; border: none;
+.speak-big { width: 88px; height: 88px; border-radius: 24px; background: var(--indigo); color: var(--on-accent); border: none;
   display: grid; place-items: center; margin: .6rem auto 1.4rem; box-shadow: 0 5px 0 var(--indigo-d); }
 .speak-big .ico { width: 2.1rem; height: 2.1rem; stroke-width: 1.8; }
 .speak-big:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--indigo-d); }
@@ -412,3 +524,290 @@ ruby rt { font-family: var(--mincho); font-size: .62em; color: var(--gray); lett
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
 .loading { flex: 1; display: grid; place-items: center; color: var(--gray); font-weight: 600; min-height: 60vh; }
+
+/* ---------------------------------------------------------- vocab edit */
+.ve { padding-bottom: 2.5rem; }
+.ve-grid { display: flex; flex-direction: column; gap: 1.4rem; }
+@media (min-width: 760px) {
+  .ve-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: start; }
+}
+.ve-label { display: block; font-size: .75rem; color: var(--gray); text-transform: uppercase; letter-spacing: .06em; margin: .7rem 0 .25rem; }
+.ve-fields .finput:first-of-type { margin-top: 0; }
+
+/* Source cards in the edit panel */
+.ve-src-list { display: flex; flex-direction: column; gap: .7rem; }
+.ve-src { display: flex; align-items: flex-start; gap: .7rem; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .7rem; }
+.ve-src-thumb { width: 90px; flex: none; aspect-ratio: 16/9; border-radius: 8px; object-fit: cover; background: var(--line-soft); }
+.ve-src-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
+.ve-src-title { font-weight: 600; font-size: .9rem; }
+.ve-src-time { font-family: var(--mincho); color: var(--indigo); font-size: .82rem; }
+.ve-src-ctx { color: var(--gray); font-size: .82rem; font-family: var(--mincho); }
+.ve-src-link { color: var(--indigo); font-size: .8rem; font-weight: 700; text-decoration: none; }
+.ve-src-link:hover { text-decoration: underline; }
+
+/* ---------------------------------------------------------- vocab review + detail */
+.wl-tap { cursor: pointer; }
+.wl-tap:active { background: var(--line-soft); }
+.view.center { display: flex; align-items: center; justify-content: center; }
+
+/* Due-today flip-card review */
+.review { display: flex; flex-direction: column; align-items: center; }
+.rv-top { width: 100%; text-align: center; margin-bottom: .8rem; }
+.rv-remaining { font-family: var(--mincho); font-weight: 700; color: var(--gray); font-size: .95rem; }
+.rv-card { width: 100%; min-height: 230px; background: var(--card); border: 2px solid var(--line); border-radius: var(--r);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; padding: 1.6rem 1.2rem; cursor: pointer; text-align: center; }
+.rv-card.flipped { cursor: default; }
+.rv-pic { width: 120px; border-radius: 10px; margin-bottom: .4rem; }
+.rv-hint { color: var(--gray); font-size: .9rem; margin-top: .4rem; }
+.rv-back { display: flex; flex-direction: column; align-items: center; gap: .4rem; border-top: 1px solid var(--line-soft); padding-top: .9rem; width: 100%; }
+.rv-reading { font-family: var(--mincho); font-size: 1.35rem; color: var(--indigo); font-weight: 700; }
+.rv-meaning { font-size: 1.15rem; color: var(--ink); }
+.rv-ex { color: var(--gray); font-size: .95rem; margin-top: .2rem; }
+.rv-sound { color: var(--indigo); margin-top: .3rem; }
+.rv-foot { width: 100%; margin-top: 1.2rem; }
+.rv-grades { display: flex; gap: .6rem; }
+.rv-g { flex: 1; }
+.rv-again { color: var(--vermilion); border-color: var(--vermilion); box-shadow: 0 3px 0 var(--vermilion-soft); }
+.rv-good { color: var(--indigo); border-color: var(--indigo); box-shadow: 0 3px 0 var(--indigo-soft); }
+.rv-easy { background: var(--indigo); color: var(--on-accent); border-color: var(--indigo-d); box-shadow: 0 4px 0 var(--indigo-d); }
+.rv-empty { text-align: center; display: flex; flex-direction: column; align-items: center; gap: .6rem; max-width: 320px; }
+.rv-empty-ico { color: var(--indigo); width: 56px; height: 56px; }
+.rv-empty-ico svg { width: 56px; height: 56px; }
+.rv-empty-txt { font-family: var(--mincho); font-weight: 700; font-size: 1.15rem; }
+
+/* ================================================================ VOCAB DETAIL
+ * Mobile: single column stack.
+ * Desktop (≥980px): true three-pane — stats left | word hero center | videos right.
+ * Root fix: .view has max-width:520px (--maxw). We break out of that by making
+ * .vd-wide sit in a full-width wrapper, then re-center with its own max-width.
+ * ================================================================ */
+
+/* Mobile base */
+.vd { max-width: 600px; }
+.vd-grid { display: flex; flex-direction: column; gap: 1.1rem; }
+.vd-stats { margin-bottom: 0 !important; }
+
+/* Escape the 520px .view constraint on desktop */
+@media (min-width: 980px) {
+  .view.vd-wide {
+    max-width: 100%;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+  .vd-wide .vd-grid {
+    display: grid;
+    grid-template-columns: 220px minmax(360px, 500px) 300px;
+    grid-template-rows: auto;
+    justify-content: center;
+    gap: 2rem;
+    align-items: start;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+  /* Stats: left column, sticky */
+  .vd-wide .vd-stats {
+    grid-column: 1;
+    grid-row: 1;
+    grid-template-columns: 1fr;
+    position: sticky;
+    top: 1rem;
+  }
+  /* Word hero: center column, bigger */
+  .vd-wide .vd-card {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 2.4rem 2rem;
+    margin-bottom: 0;
+  }
+  .vd-wide .vd-card .vd-jp { font-size: 4.4rem; }
+  /* Videos: right column, sticky */
+  .vd-wide .vd-right {
+    grid-column: 3;
+    grid-row: 1;
+    position: sticky;
+    top: 1rem;
+  }
+}
+
+/* ---- word hero card ---- */
+.vd-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 1.7rem 1.3rem; text-align: center; margin-bottom: 1.1rem; }
+.vd-pic { width: 160px; max-width: 68%; border-radius: 14px; margin: 0 auto 1rem; }
+.vd-word { line-height: 1.5; }
+.vd-jp { font-family: var(--mincho); font-weight: 700; font-size: clamp(2.6rem, 11vw, 3.6rem); color: var(--sumi); }
+.vd-jp rt { font-size: .32em; color: var(--gray); font-weight: 400; letter-spacing: .06em; }
+.vd-romaji { font-family: var(--mincho); color: var(--gray); font-size: 1.05rem; margin-top: .2rem; }
+.vd-sound { color: var(--indigo); border: 1.5px solid var(--line); border-radius: 50%; width: 46px; height: 46px; margin: .9rem auto 0; }
+.vd-sound .ico { width: 1.45rem; height: 1.45rem; }
+.vd-rule { height: 1px; background: var(--line-soft); margin: 1.2rem -1.3rem; }
+.vd-meaning { font-size: 1.25rem; font-weight: 600; color: var(--ink); }
+.vd-ex { margin-top: .9rem; background: var(--paper); border: 1px solid var(--line-soft); border-radius: 12px; padding: .8rem .9rem; }
+.vd-ex-jp { font-family: var(--mincho); font-size: 1.05rem; }
+.vd-ex-en { color: var(--gray); font-size: .88rem; margin-top: .3rem; }
+
+/* ---- stats strip ---- */
+.vd-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: .7rem; }
+@media (min-width: 440px) and (max-width: 979px) { .vd-stats { grid-template-columns: repeat(4, 1fr); } }
+.vd-stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .85rem .5rem; display: flex; flex-direction: column; align-items: center; gap: .2rem; min-width: 0; }
+.vd-v { font-family: var(--mincho); font-weight: 700; font-size: 1.45rem; color: var(--ink); line-height: 1; white-space: nowrap; }
+.vd-v small { font-size: .78rem; color: var(--gray); font-weight: 400; }
+.vd-k { font-size: .72rem; color: var(--gray); text-align: center; }
+.vd-bar { display: flex; gap: 3px; margin-top: .3rem; }
+.vd-seg { width: 11px; height: 5px; border-radius: 3px; background: var(--line); }
+.vd-seg.on { background: var(--indigo); }
+
+/* ---- video source cards ---- */
+.vd-srcs { display: flex; flex-direction: column; gap: .8rem; }
+.vd-src { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; text-decoration: none; color: inherit; transition: border-color .15s, transform .06s; }
+a.vd-src:hover { border-color: var(--indigo); }
+a.vd-src:active { transform: translateY(1px); }
+
+/* Full-width thumbnail on top */
+.vd-thumb { position: relative; width: 100%; aspect-ratio: 16 / 9; background: var(--line-soft); flex: none; }
+.vd-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vd-thumb-t { position: absolute; bottom: 6px; right: 7px; background: rgba(0,0,0,.82); color: #fff; font-size: .72rem; padding: .1rem .38rem; border-radius: 4px; font-family: var(--mincho); font-weight: 700; }
+
+/* Content below thumbnail */
+.vd-src-body { padding: .75rem .85rem .85rem; display: flex; flex-direction: column; gap: .35rem; }
+.vd-src-title { font-weight: 600; font-size: .92rem; line-height: 1.35; }
+
+/* Subtitle-style context sentence */
+.vd-src-sub { font-family: var(--mincho); font-size: .95rem; color: var(--ink); line-height: 1.6; background: var(--paper); border-radius: 8px; padding: .45rem .6rem; margin-top: .1rem; }
+.vd-src-sub mark { background: var(--indigo); color: var(--on-accent); border-radius: 3px; padding: 0 .15em; }
+.vd-src-watch { color: var(--indigo); font-size: .82rem; font-weight: 700; margin-top: .2rem; }
+
+/* Also-in cross-reference */
+.vd-also-list { display: flex; flex-direction: column; gap: .5rem; margin-top: .5rem; }
+.vd-also-card { display: flex; align-items: center; gap: .5rem; background: var(--indigo-soft); border: 1.5px solid var(--indigo); border-radius: 12px; padding: .65rem .9rem; cursor: pointer; text-align: left; transition: filter .12s; width: 100%; }
+.vd-also-card:hover { filter: brightness(.96); }
+.vd-also-set { font-weight: 700; font-size: .9rem; color: var(--indigo); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vd-also-sep { color: var(--gray); font-size: .82rem; }
+.vd-also-lesson { font-size: .82rem; color: var(--indigo); font-family: var(--mincho); flex: none; }
+.vd-also-meaning { font-size: .82rem; color: var(--gray); flex: 0 1 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vd-also-card .ico { color: var(--indigo); flex: none; opacity: .6; }
+
+/* ================================================================ JOURNAL */
+.jn { padding-bottom: 2rem; }
+.jn-day { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .9rem 1rem; margin-bottom: .9rem; }
+.jn-day-head { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: .6rem; }
+.jn-date { font-family: var(--mincho); font-weight: 700; font-size: 1rem; }
+.jn-counts { display: flex; gap: .35rem; flex-wrap: wrap; }
+.jn-pill { font-size: .72rem; font-weight: 700; border-radius: 20px; padding: .15rem .6rem; }
+.jn-pill.add { background: var(--indigo-soft); color: var(--indigo); }
+.jn-pill.rev { background: var(--celadon); color: #3a6b42; }
+.jn-pill.vid { background: var(--vermilion-soft); color: var(--vermilion); }
+.jn-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .65rem; }
+.jn-chip { font-family: var(--mincho); font-size: .95rem; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: .15rem .55rem; cursor: pointer; }
+.jn-chip:hover { border-color: var(--indigo); color: var(--indigo); }
+.jn-chip.jn-more { color: var(--gray); cursor: default; border-style: dashed; }
+.jn-videos { display: flex; gap: .6rem; overflow-x: auto; padding-bottom: .2rem; }
+.jn-video { flex: none; width: 140px; border-radius: 9px; overflow: hidden; border: 1px solid var(--line); text-decoration: none; display: flex; flex-direction: column; }
+.jn-video img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
+.jn-video:hover { border-color: var(--indigo); }
+.jn-video-id { font-size: .68rem; color: var(--gray); padding: .25rem .4rem; font-family: var(--mincho); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ============================================================ WRITE (kanji drawing practice) */
+
+/* Canvas theme variables — override per theme */
+:root { --canvas-bg: #ffffff; --canvas-ink: #211e19; --canvas-grid: #d8d4cc; }
+html[data-theme="dark"]   { --canvas-bg: #1e1b16; --canvas-ink: #e8e1d5; --canvas-grid: #333028; }
+html[data-theme="pencil"] { --canvas-bg: #f5f0e8; --canvas-ink: #1a1710; --canvas-grid: #ccc8bd; }
+
+/* Intro screen */
+.wrt-intro-hero { font-family: var(--mincho); font-size: 4rem; font-weight: 700; color: var(--indigo); text-align: center; line-height: 1; margin-bottom: .2rem; }
+.wrt-steps { display: flex; flex-direction: column; gap: .6rem; margin: 1.1rem 0 1.5rem; }
+.wrt-step { display: flex; align-items: flex-start; gap: .9rem; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .75rem 1rem; }
+.wrt-step-num { flex: none; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--indigo); color: var(--on-accent); display: flex; align-items: center; justify-content: center; font-size: .82rem; font-weight: 700; margin-top: .05rem; }
+.wrt-step-title { font-weight: 700; font-size: .95rem; color: var(--ink); }
+.wrt-step-sub { font-size: .82rem; color: var(--gray); margin-top: .1rem; }
+
+/* ---- Lesson list (write mode entry) ---- */
+.wrt-lesson-list { display: flex; flex-direction: column; gap: .45rem; padding-top: .5rem; }
+.wrt-lesson-row {
+  display: flex; align-items: center; gap: .75rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: .75rem 1rem; cursor: pointer; width: 100%; text-align: left;
+  transition: border-color .15s;
+}
+.wrt-lesson-row:active { border-color: var(--indigo); }
+.wrt-lesson-all { border-color: var(--indigo); background: color-mix(in srgb, var(--indigo) 6%, var(--card)); }
+.wrt-row-left { display: flex; flex-direction: column; min-width: 5rem; }
+.wrt-row-label { font-weight: 700; font-size: .97rem; color: var(--ink); }
+.wrt-row-count { font-size: .75rem; color: var(--gray); margin-top: .1rem; }
+.wrt-row-preview { flex: 1; display: flex; gap: .2rem; align-items: center; overflow: hidden; }
+.wrt-row-kanji { font-family: var(--mincho); font-size: 1.25rem; color: var(--ink); opacity: .6; }
+.wrt-row-more { font-size: .75rem; color: var(--gray); }
+.wrt-row-arrow { font-size: 1.25rem; color: var(--gray); flex: none; }
+.wrt-lesson-divider { height: 1px; background: var(--line); margin: .3rem 0; }
+
+/* Session layout */
+.wrt-area { display: flex; flex-direction: column; gap: .75rem; }
+
+/* Canvas wrap: paper background + guide SVG + drawing canvas all stacked */
+.wrt-canvas-wrap {
+  position: relative; border-radius: 14px; overflow: hidden;
+  background: var(--canvas-bg); /* paper background lives here */
+}
+
+/* SVG guide underlay — behind canvas, pointer-events:none */
+.wrt-guide { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.wrt-guide svg { width: 100%; height: 100%; display: block; }
+
+/* Stroke draw-in animation — paths animate in like they're being written */
+@keyframes wrt-stroke-in {
+  from { stroke-dashoffset: var(--stroke-len, 300); opacity: 0; }
+  to   { stroke-dashoffset: 0; opacity: 1; }
+}
+.wrt-guide path.wrt-anim {
+  stroke-dasharray: var(--stroke-len, 300);
+  stroke-dashoffset: 0;
+  animation: wrt-stroke-in 0.45s ease-out forwards;
+}
+
+/* Drawing canvas — TRANSPARENT so guide SVG shows through from below */
+.wrt-canvas { position: relative; z-index: 2; display: block; width: 100%; aspect-ratio: 1; background: transparent; cursor: crosshair; touch-action: none; }
+
+/* Hint overlay — reading + meaning on top of everything */
+.wrt-hint-overlay {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+  padding: .5rem .75rem .4rem;
+  background: color-mix(in srgb, var(--canvas-bg) 88%, transparent);
+  pointer-events: none;
+  border-bottom: 1px solid var(--canvas-grid);
+}
+.wrt-hint-reading { font-family: var(--mincho); font-size: 1.35rem; font-weight: 700; color: var(--ink); line-height: 1.1; }
+.wrt-hint-meaning { font-size: .82rem; color: var(--gray); margin-top: .1rem; }
+
+/* Sound button — absolute top-right */
+.wrt-sound { position: absolute; top: .45rem; right: .45rem; z-index: 4; }
+
+/* Stroke counter badge — bottom-right corner of canvas */
+.wrt-stroke-badge {
+  position: absolute; bottom: .5rem; right: .55rem; z-index: 4;
+  background: color-mix(in srgb, var(--canvas-bg) 92%, transparent);
+  border: 1px solid var(--canvas-grid); border-radius: 8px;
+  padding: .2rem .5rem; display: flex; gap: .35rem; align-items: center;
+}
+.wrt-so-label { font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--indigo); }
+.wrt-so-counter { font-size: .82rem; font-family: var(--mincho); color: var(--ink); }
+
+/* Flash feedback via outline colour on the wrap */
+.wrt-flash-ok  { outline: 3px solid var(--celadon-line) !important; }
+.wrt-flash-err { outline: 3px solid var(--vermilion) !important; }
+
+/* Example sentence revealed below canvas */
+.wrt-reveal-ex { font-size: .82rem; color: var(--gray); padding: .4rem .6rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+
+/* Grade buttons */
+.wrt-actions { display: grid; gap: .6rem; }
+.btn-wrt-wrong  { background: var(--vermilion-soft); color: var(--vermilion); border-color: var(--vermilion); box-shadow: 0 4px 0 color-mix(in srgb, var(--vermilion) 60%, #000); font-weight: 700; }
+.btn-wrt-wrong:active  { box-shadow: 0 0 0 color-mix(in srgb, var(--vermilion) 60%, #000); }
+.btn-wrt-correct { background: var(--celadon); color: #3a6b42; border-color: var(--celadon-line); box-shadow: 0 4px 0 var(--celadon-line); font-weight: 700; }
+.btn-wrt-correct:active { box-shadow: 0 0 0 var(--celadon-line); }
+.hidden { display: none !important; }
+
+/* E-ink / coarse pointer: larger tap targets, larger stroke order */
+@media (pointer: coarse) {
+  .btn-wrt-wrong, .btn-wrt-correct { padding: 1.05rem; font-size: 1.05rem; }
+  .wrt-so-img { width: 100px; height: 100px; }
+  .wrt-hint-reading { font-size: 1.5rem; }
+}

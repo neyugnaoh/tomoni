@@ -9853,13 +9853,13 @@
     "forms": {}
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-486",
+    "id": "Minna no Nihongo - Vietnamese-491",
     "lesson": 14,
-    "word": "すいます",
-    "kanji": "吸います",
-    "reading": "すいます",
+    "word": "つけます",
+    "kanji": "付けます",
+    "reading": "つけます",
     "romaji": "",
-    "meaning_en": "hút (thuốc)",
+    "meaning_en": "bật (đèn, máy), gắn vào",
     "tags": [
       "verbs"
     ],
@@ -9870,67 +9870,13 @@
       "en": "",
       "audio": null
     },
-    "forms": {}
-  },
-  {
-    "id": "Minna no Nihongo - Vietnamese-487",
-    "lesson": 14,
-    "word": "つかいます",
-    "kanji": "使います",
-    "reading": "つかいます",
-    "romaji": "",
-    "meaning_en": "sử dụng, dùng",
-    "tags": [
-      "verbs"
-    ],
-    "picture": null,
-    "audio": null,
-    "example": {
-      "jp": "",
-      "en": "",
-      "audio": null
-    },
-    "forms": {}
-  },
-  {
-    "id": "Minna no Nihongo - Vietnamese-488",
-    "lesson": 14,
-    "word": "あけます",
-    "kanji": "開けます",
-    "reading": "あけます",
-    "romaji": "",
-    "meaning_en": "mở (cửa, cửa sổ...)",
-    "tags": [
-      "verbs"
-    ],
-    "picture": null,
-    "audio": null,
-    "example": {
-      "jp": "",
-      "en": "",
-      "audio": null
-    },
-    "forms": {}
-  },
-  {
-    "id": "Minna no Nihongo - Vietnamese-489",
-    "lesson": 14,
-    "word": "しめます",
-    "kanji": "閉めます",
-    "reading": "しめます",
-    "romaji": "",
-    "meaning_en": "đóng (cửa, cửa sổ...)",
-    "tags": [
-      "verbs"
-    ],
-    "picture": null,
-    "audio": null,
-    "example": {
-      "jp": "",
-      "en": "",
-      "audio": null
-    },
-    "forms": {}
+    "forms": {
+      "masu": "つけます",
+      "te": "つけて",
+      "ta": "つけた",
+      "nai": "つけない",
+      "dict": "つける"
+    }
   },
   {
     "id": "Minna no Nihongo - Vietnamese-490",
@@ -9950,16 +9896,22 @@
       "en": "",
       "audio": null
     },
-    "forms": {}
+    "forms": {
+      "masu": "けします",
+      "te": "けして",
+      "ta": "けした",
+      "nai": "けさない",
+      "dict": "けす"
+    }
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-491",
+    "id": "Minna no Nihongo - Vietnamese-488",
     "lesson": 14,
-    "word": "つけます",
-    "kanji": "付けます",
-    "reading": "つけます",
+    "word": "あけます",
+    "kanji": "開けます",
+    "reading": "あけます",
     "romaji": "",
-    "meaning_en": "bật (đèn, máy), gắn vào",
+    "meaning_en": "mở (cửa, cửa sổ...)",
     "tags": [
       "verbs"
     ],
@@ -9970,16 +9922,22 @@
       "en": "",
       "audio": null
     },
-    "forms": {}
+    "forms": {
+      "masu": "あけます",
+      "te": "あけて",
+      "ta": "あけた",
+      "nai": "あけない",
+      "dict": "あける"
+    }
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-492",
+    "id": "Minna no Nihongo - Vietnamese-489",
     "lesson": 14,
-    "word": "きります",
-    "kanji": "切ります",
-    "reading": "きります",
+    "word": "しめます",
+    "kanji": "閉めます",
+    "reading": "しめます",
     "romaji": "",
-    "meaning_en": "cắt",
+    "meaning_en": "đóng (cửa, cửa sổ...)",
     "tags": [
       "verbs"
     ],
@@ -9990,16 +9948,22 @@
       "en": "",
       "audio": null
     },
-    "forms": {}
+    "forms": {
+      "masu": "しめます",
+      "te": "しめて",
+      "ta": "しめた",
+      "nai": "しめない",
+      "dict": "しめる"
+    }
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-493",
+    "id": "Minna no Nihongo - Vietnamese-776",
     "lesson": 14,
-    "word": "もってきます",
-    "kanji": "持ってきます",
-    "reading": "もってきます",
+    "word": "いそぎます",
+    "kanji": "急ぎます",
+    "reading": "いそぎます",
     "romaji": "",
-    "meaning_en": "mang đến, đem đến",
+    "meaning_en": "vội, gấp",
     "tags": [
       "verbs"
     ],
@@ -10010,7 +9974,351 @@
       "en": "",
       "audio": null
     },
-    "forms": {}
+    "forms": {
+      "masu": "いそぎます",
+      "te": "いそいで",
+      "ta": "いそいだ",
+      "nai": "いそがない",
+      "dict": "いそぐ"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-777",
+    "lesson": 14,
+    "word": "まちます",
+    "kanji": "待ちます",
+    "reading": "まちます",
+    "romaji": "",
+    "meaning_en": "đợi, chờ",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "まちます",
+      "te": "まって",
+      "ta": "まった",
+      "nai": "またない",
+      "dict": "まつ"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-778",
+    "lesson": 14,
+    "word": "とめます",
+    "kanji": "止めます",
+    "reading": "とめます",
+    "romaji": "",
+    "meaning_en": "dừng, đỗ",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "とめます",
+      "te": "とめて",
+      "ta": "とめた",
+      "nai": "とめない",
+      "dict": "とめる"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-779",
+    "lesson": 14,
+    "word": "まがります",
+    "kanji": "曲がります",
+    "reading": "まがります",
+    "romaji": "",
+    "meaning_en": "rẽ, quẹo [phải]",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "まがります",
+      "te": "まがって",
+      "ta": "まがった",
+      "nai": "まがらない",
+      "dict": "まがる"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-780",
+    "lesson": 14,
+    "word": "もちます",
+    "kanji": "持ちます",
+    "reading": "もちます",
+    "romaji": "",
+    "meaning_en": "mang, cầm",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "もちます",
+      "te": "もって",
+      "ta": "もった",
+      "nai": "もたない",
+      "dict": "もつ"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-781",
+    "lesson": 14,
+    "word": "とります",
+    "kanji": "取ります",
+    "reading": "とります",
+    "romaji": "",
+    "meaning_en": "lấy, chuyển",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "とります",
+      "te": "とって",
+      "ta": "とった",
+      "nai": "とらない",
+      "dict": "とる"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-782",
+    "lesson": 14,
+    "word": "てつだいます",
+    "kanji": "手伝います",
+    "reading": "てつだいます",
+    "romaji": "",
+    "meaning_en": "giúp (làm việc gì)",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "てつだいます",
+      "te": "てつだって",
+      "ta": "てつだった",
+      "nai": "てつだわない",
+      "dict": "てつだう"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-783",
+    "lesson": 14,
+    "word": "よびます",
+    "kanji": "呼びます",
+    "reading": "よびます",
+    "romaji": "",
+    "meaning_en": "gọi",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "よびます",
+      "te": "よんで",
+      "ta": "よんだ",
+      "nai": "よばない",
+      "dict": "よぶ"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-784",
+    "lesson": 14,
+    "word": "はなします",
+    "kanji": "話します",
+    "reading": "はなします",
+    "romaji": "",
+    "meaning_en": "nói, nói chuyện",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "はなします",
+      "te": "はなして",
+      "ta": "はなした",
+      "nai": "はなさない",
+      "dict": "はなす"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-487",
+    "lesson": 14,
+    "word": "つかいます",
+    "kanji": "使います",
+    "reading": "つかいます",
+    "romaji": "",
+    "meaning_en": "dùng, sử dụng",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "つかいます",
+      "te": "つかって",
+      "ta": "つかった",
+      "nai": "つかわない",
+      "dict": "つかう"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-785",
+    "lesson": 14,
+    "word": "みせます",
+    "kanji": "見せます",
+    "reading": "みせます",
+    "romaji": "",
+    "meaning_en": "cho xem, trình",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "みせます",
+      "te": "みせて",
+      "ta": "みせた",
+      "nai": "みせない",
+      "dict": "みせる"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-786",
+    "lesson": 14,
+    "word": "おしえます",
+    "kanji": "教えます",
+    "reading": "おしえます",
+    "romaji": "",
+    "meaning_en": "nói, cho biết [địa chỉ]",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "おしえます",
+      "te": "おしえて",
+      "ta": "おしえた",
+      "nai": "おしえない",
+      "dict": "おしえる"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-787",
+    "lesson": 14,
+    "word": "すわります",
+    "kanji": "座ります",
+    "reading": "すわります",
+    "romaji": "",
+    "meaning_en": "ngồi",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "すわります",
+      "te": "すわって",
+      "ta": "すわった",
+      "nai": "すわらない",
+      "dict": "すわる"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-788",
+    "lesson": 14,
+    "word": "たちます",
+    "kanji": "立ちます",
+    "reading": "たちます",
+    "romaji": "",
+    "meaning_en": "đứng",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "たちます",
+      "te": "たって",
+      "ta": "たった",
+      "nai": "たたない",
+      "dict": "たつ"
+    }
   },
   {
     "id": "Minna no Nihongo - Vietnamese-494",
@@ -10019,7 +10327,7 @@
     "kanji": "入ります",
     "reading": "はいります",
     "romaji": "",
-    "meaning_en": "vào, bước vào",
+    "meaning_en": "vào [quán giải khát]",
     "tags": [
       "verbs"
     ],
@@ -10030,7 +10338,13 @@
       "en": "",
       "audio": null
     },
-    "forms": {}
+    "forms": {
+      "masu": "はいります",
+      "te": "はいって",
+      "ta": "はいった",
+      "nai": "はいらない",
+      "dict": "はいる"
+    }
   },
   {
     "id": "Minna no Nihongo - Vietnamese-495",
@@ -10039,7 +10353,7 @@
     "kanji": "出ます",
     "reading": "でます",
     "romaji": "",
-    "meaning_en": "ra, xuất hiện, rời đi",
+    "meaning_en": "ra, ra khỏi [quán giải khát]",
     "tags": [
       "verbs"
     ],
@@ -10050,7 +10364,39 @@
       "en": "",
       "audio": null
     },
-    "forms": {}
+    "forms": {
+      "masu": "でます",
+      "te": "でて",
+      "ta": "でた",
+      "nai": "でない",
+      "dict": "でる"
+    }
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-789",
+    "lesson": 14,
+    "word": "ふります",
+    "kanji": "降ります",
+    "reading": "ふります",
+    "romaji": "",
+    "meaning_en": "mưa [mưa rơi]",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {
+      "masu": "ふります",
+      "te": "ふって",
+      "ta": "ふった",
+      "nai": "ふらない",
+      "dict": "ふる"
+    }
   },
   {
     "id": "Minna no Nihongo - Vietnamese-496",
@@ -10059,7 +10405,7 @@
     "kanji": "",
     "reading": "コピーします",
     "romaji": "",
-    "meaning_en": "sao chép, photocopy",
+    "meaning_en": "copy, photo",
     "tags": [
       "verbs"
     ],
@@ -10070,7 +10416,13 @@
       "en": "",
       "audio": null
     },
-    "forms": {}
+    "forms": {
+      "masu": "コピーします",
+      "te": "コピーして",
+      "ta": "コピーした",
+      "nai": "コピーしない",
+      "dict": "コピーする"
+    }
   },
   {
     "id": "Minna no Nihongo - Vietnamese-497",
@@ -10093,73 +10445,13 @@
     "forms": {}
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-498",
-    "lesson": 14,
-    "word": "たばこ",
-    "kanji": "",
-    "reading": "たばこ",
-    "romaji": "",
-    "meaning_en": "thuốc lá",
-    "tags": [
-      "nouns"
-    ],
-    "picture": null,
-    "audio": null,
-    "example": {
-      "jp": "",
-      "en": "",
-      "audio": null
-    },
-    "forms": {}
-  },
-  {
-    "id": "Minna no Nihongo - Vietnamese-499",
-    "lesson": 14,
-    "word": "まど",
-    "kanji": "窓",
-    "reading": "まど",
-    "romaji": "",
-    "meaning_en": "cửa sổ",
-    "tags": [
-      "nouns"
-    ],
-    "picture": null,
-    "audio": null,
-    "example": {
-      "jp": "",
-      "en": "",
-      "audio": null
-    },
-    "forms": {}
-  },
-  {
-    "id": "Minna no Nihongo - Vietnamese-500",
-    "lesson": 14,
-    "word": "ドア",
-    "kanji": "",
-    "reading": "ドア",
-    "romaji": "",
-    "meaning_en": "cửa (ra vào)",
-    "tags": [
-      "nouns"
-    ],
-    "picture": null,
-    "audio": null,
-    "example": {
-      "jp": "",
-      "en": "",
-      "audio": null
-    },
-    "forms": {}
-  },
-  {
     "id": "Minna no Nihongo - Vietnamese-501",
     "lesson": 14,
     "word": "エアコン",
     "kanji": "",
     "reading": "エアコン",
     "romaji": "",
-    "meaning_en": "máy điều hòa không khí",
+    "meaning_en": "máy điều hòa (nhiệt độ)",
     "tags": [
       "nouns"
     ],
@@ -10173,13 +10465,13 @@
     "forms": {}
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-502",
+    "id": "Minna no Nihongo - Vietnamese-790",
     "lesson": 14,
-    "word": "パソコン",
+    "word": "パスポート",
     "kanji": "",
-    "reading": "パソコン",
+    "reading": "パスポート",
     "romaji": "",
-    "meaning_en": "máy tính cá nhân",
+    "meaning_en": "hộ chiếu",
     "tags": [
       "nouns"
     ],
@@ -10193,13 +10485,13 @@
     "forms": {}
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-503",
+    "id": "Minna no Nihongo - Vietnamese-791",
     "lesson": 14,
-    "word": "じしょ",
-    "kanji": "辞書",
-    "reading": "じしょ",
+    "word": "なまえ",
+    "kanji": "名前",
+    "reading": "なまえ",
     "romaji": "",
-    "meaning_en": "từ điển",
+    "meaning_en": "tên",
     "tags": [
       "nouns"
     ],
@@ -10213,13 +10505,13 @@
     "forms": {}
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-504",
+    "id": "Minna no Nihongo - Vietnamese-792",
     "lesson": 14,
-    "word": "ノート",
-    "kanji": "",
-    "reading": "ノート",
+    "word": "じゅうしょ",
+    "kanji": "住所",
+    "reading": "じゅうしょ",
     "romaji": "",
-    "meaning_en": "vở ghi chép",
+    "meaning_en": "địa chỉ",
     "tags": [
       "nouns"
     ],
@@ -10233,13 +10525,13 @@
     "forms": {}
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-505",
+    "id": "Minna no Nihongo - Vietnamese-793",
     "lesson": 14,
-    "word": "テキスト",
-    "kanji": "",
-    "reading": "テキスト",
+    "word": "ちず",
+    "kanji": "地図",
+    "reading": "ちず",
     "romaji": "",
-    "meaning_en": "giáo trình, sách giáo khoa",
+    "meaning_en": "bản đồ",
     "tags": [
       "nouns"
     ],
@@ -10253,13 +10545,13 @@
     "forms": {}
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-506",
+    "id": "Minna no Nihongo - Vietnamese-794",
     "lesson": 14,
-    "word": "コピー",
-    "kanji": "",
-    "reading": "コピー",
+    "word": "しお",
+    "kanji": "塩",
+    "reading": "しお",
     "romaji": "",
-    "meaning_en": "bản sao, bản photocopy",
+    "meaning_en": "muối",
     "tags": [
       "nouns"
     ],
@@ -10273,15 +10565,15 @@
     "forms": {}
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-507",
+    "id": "Minna no Nihongo - Vietnamese-795",
     "lesson": 14,
-    "word": "もちろん",
-    "kanji": "",
-    "reading": "もちろん",
+    "word": "さとう",
+    "kanji": "砂糖",
+    "reading": "さとう",
     "romaji": "",
-    "meaning_en": "tất nhiên, dĩ nhiên",
+    "meaning_en": "đường",
     "tags": [
-      "expressions"
+      "nouns"
     ],
     "picture": null,
     "audio": null,
@@ -10293,13 +10585,253 @@
     "forms": {}
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-508",
+    "id": "Minna no Nihongo - Vietnamese-796",
     "lesson": 14,
-    "word": "じゃ",
-    "kanji": "",
-    "reading": "じゃ",
+    "word": "もんだい",
+    "kanji": "問題",
+    "reading": "もんだい",
     "romaji": "",
-    "meaning_en": "vậy thì (nói tắt của では)",
+    "meaning_en": "câu hỏi, vấn đề",
+    "tags": [
+      "nouns"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-797",
+    "lesson": 14,
+    "word": "こたえ",
+    "kanji": "答え",
+    "reading": "こたえ",
+    "romaji": "",
+    "meaning_en": "câu trả lời",
+    "tags": [
+      "nouns"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-798",
+    "lesson": 14,
+    "word": "よみかた",
+    "kanji": "読み方",
+    "reading": "よみかた",
+    "romaji": "",
+    "meaning_en": "cách đọc",
+    "tags": [
+      "nouns"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-799",
+    "lesson": 14,
+    "word": "～かた",
+    "kanji": "～方",
+    "reading": "～かた",
+    "romaji": "",
+    "meaning_en": "cách ~",
+    "tags": [
+      "nouns"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-800",
+    "lesson": 14,
+    "word": "しんごう",
+    "kanji": "信号",
+    "reading": "しんごう",
+    "romaji": "",
+    "meaning_en": "đèn tín hiệu",
+    "tags": [
+      "nouns"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-801",
+    "lesson": 14,
+    "word": "おつり",
+    "kanji": "",
+    "reading": "おつり",
+    "romaji": "",
+    "meaning_en": "tiền thừa, tiền thối lại",
+    "tags": [
+      "nouns"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-802",
+    "lesson": 14,
+    "word": "まっすぐ",
+    "kanji": "",
+    "reading": "まっすぐ",
+    "romaji": "",
+    "meaning_en": "thẳng",
+    "tags": [
+      "adverbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-803",
+    "lesson": 14,
+    "word": "ゆっくり",
+    "kanji": "",
+    "reading": "ゆっくり",
+    "romaji": "",
+    "meaning_en": "chậm, thong thả, thoải mái",
+    "tags": [
+      "adverbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-804",
+    "lesson": 14,
+    "word": "すぐ",
+    "kanji": "",
+    "reading": "すぐ",
+    "romaji": "",
+    "meaning_en": "ngay, lập tức",
+    "tags": [
+      "adverbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-805",
+    "lesson": 14,
+    "word": "また",
+    "kanji": "",
+    "reading": "また",
+    "romaji": "",
+    "meaning_en": "lại (lần nữa)",
+    "tags": [
+      "adverbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-806",
+    "lesson": 14,
+    "word": "あとで",
+    "kanji": "後で",
+    "reading": "あとで",
+    "romaji": "",
+    "meaning_en": "sau",
+    "tags": [
+      "adverbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-807",
+    "lesson": 14,
+    "word": "もうすこし",
+    "kanji": "もう少し",
+    "reading": "もうすこし",
+    "romaji": "",
+    "meaning_en": "thêm một chút nữa",
+    "tags": [
+      "adverbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-808",
+    "lesson": 14,
+    "word": "もう～",
+    "kanji": "",
+    "reading": "もう～",
+    "romaji": "",
+    "meaning_en": "thêm ~",
     "tags": [
       "expressions"
     ],
@@ -10319,7 +10851,7 @@
     "kanji": "",
     "reading": "さあ",
     "romaji": "",
-    "meaning_en": "nào, thôi nào (thán từ thúc giục)",
+    "meaning_en": "nào, thôi nào (dùng để thúc giục hoặc khuyến khích ai đó làm gì)",
     "tags": [
       "expressions"
     ],
@@ -10333,35 +10865,15 @@
     "forms": {}
   },
   {
-    "id": "Minna no Nihongo - Vietnamese-510",
+    "id": "Minna no Nihongo - Vietnamese-809",
     "lesson": 14,
-    "word": "いっしょに",
-    "kanji": "一緒に",
-    "reading": "いっしょに",
-    "romaji": "",
-    "meaning_en": "cùng nhau",
-    "tags": [
-      "adverbs"
-    ],
-    "picture": null,
-    "audio": null,
-    "example": {
-      "jp": "",
-      "en": "",
-      "audio": null
-    },
-    "forms": {}
-  },
-  {
-    "id": "Minna no Nihongo - Vietnamese-511",
-    "lesson": 14,
-    "word": "では",
+    "word": "あれ？",
     "kanji": "",
-    "reading": "では",
+    "reading": "あれ？",
     "romaji": "",
-    "meaning_en": "vậy thì, trong trường hợp đó",
+    "meaning_en": "Ồ! (câu cảm thán khi phát hiện hoặc thấy cái gì đó lạ, hoặc bất ngờ)",
     "tags": [
-      "conjunctions"
+      "expressions"
     ],
     "picture": null,
     "audio": null,
@@ -15690,6 +16202,126 @@
     "meaning_en": "Cảm ơn rất nhiều vì sự giúp đỡ của bạn (trang trọng)",
     "tags": [
       "expressions"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-493",
+    "lesson": 0,
+    "word": "もってきます",
+    "kanji": "持ってきます",
+    "reading": "もってきます",
+    "romaji": "",
+    "meaning_en": "mang đến, đem đến",
+    "tags": [
+      "verbs"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-505",
+    "lesson": 0,
+    "word": "テキスト",
+    "kanji": "",
+    "reading": "テキスト",
+    "romaji": "",
+    "meaning_en": "giáo trình, sách giáo khoa",
+    "tags": [
+      "nouns"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-506",
+    "lesson": 0,
+    "word": "コピー",
+    "kanji": "",
+    "reading": "コピー",
+    "romaji": "",
+    "meaning_en": "bản sao, bản photocopy",
+    "tags": [
+      "nouns"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-507",
+    "lesson": 0,
+    "word": "もちろん",
+    "kanji": "",
+    "reading": "もちろん",
+    "romaji": "",
+    "meaning_en": "tất nhiên, dĩ nhiên",
+    "tags": [
+      "expressions"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-508",
+    "lesson": 0,
+    "word": "じゃ",
+    "kanji": "",
+    "reading": "じゃ",
+    "romaji": "",
+    "meaning_en": "vậy thì (nói tắt của では)",
+    "tags": [
+      "expressions"
+    ],
+    "picture": null,
+    "audio": null,
+    "example": {
+      "jp": "",
+      "en": "",
+      "audio": null
+    },
+    "forms": {}
+  },
+  {
+    "id": "Minna no Nihongo - Vietnamese-511",
+    "lesson": 0,
+    "word": "では",
+    "kanji": "",
+    "reading": "では",
+    "romaji": "",
+    "meaning_en": "vậy thì, trong trường hợp đó",
+    "tags": [
+      "conjunctions"
     ],
     "picture": null,
     "audio": null,

@@ -853,3 +853,108 @@ html[data-theme="pencil"] { --canvas-bg: #f5f0e8; --canvas-ink: #1a1710; --canva
   .wrt-so-img { width: 100px; height: 100px; }
   .wrt-hint-reading { font-size: 1.5rem; }
 }
+
+/* ============================================================
+   KANJI HUB  /kanji
+   ============================================================ */
+.kh-intro { font-size: .82rem; color: var(--gray); margin: .25rem 0 .75rem; }
+.kh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .6rem; }
+.kh-group-card {
+  display: flex; flex-direction: column; gap: .45rem;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; padding: .75rem .9rem;
+  cursor: pointer; text-align: left; transition: background .15s;
+}
+.kh-group-card:hover, .kh-group-card:active { background: color-mix(in srgb, var(--ink) 6%, var(--card)); }
+.kh-group-top { display: flex; align-items: baseline; gap: .4rem; }
+.kh-group-ja  { font-family: var(--mincho); font-size: 1.1rem; font-weight: 700; color: var(--ink); }
+.kh-group-en  { font-size: .78rem; color: var(--gray); flex: 1; }
+.kh-group-count { font-size: .72rem; color: var(--indigo); font-weight: 600;
+  background: color-mix(in srgb, var(--indigo) 12%, transparent); border-radius: 999px;
+  padding: .05rem .45rem; }
+.kh-group-preview { font-family: var(--mincho); font-size: 1.15rem; color: var(--ink);
+  opacity: .55; letter-spacing: .05em; overflow: hidden; white-space: nowrap;
+  text-overflow: ellipsis; }
+.kh-prev-char { margin-right: .1em; }
+.kh-write-link { margin-top: 1.5rem; display: flex; justify-content: center; }
+.kh-write-link .btn-outline {
+  border: 1.5px solid var(--indigo); color: var(--indigo); background: transparent;
+  border-radius: 10px; padding: .65rem 1.4rem; font-size: .92rem; cursor: pointer;
+}
+.kh-write-link .btn-outline:hover { background: color-mix(in srgb, var(--indigo) 10%, transparent); }
+
+/* ============================================================
+   KANJI GROUP  /kanji-group/:key
+   ============================================================ */
+.kg-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: .55rem;
+}
+.kg-tile {
+  display: flex; flex-direction: column; align-items: center; gap: .2rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: .8rem .4rem .6rem; cursor: pointer; transition: background .15s;
+}
+.kg-tile:hover, .kg-tile:active { background: color-mix(in srgb, var(--ink) 6%, var(--card)); }
+.kg-tile-char { font-family: var(--mincho); font-size: 2.4rem; color: var(--ink); line-height: 1; }
+.kg-tile-mean { font-size: .72rem; color: var(--gray); text-align: center; }
+.kg-tile-strokes { font-size: .65rem; color: var(--indigo); opacity: .8; margin-top: .1rem; }
+
+/* ============================================================
+   KANJI DETAIL  /kanji-detail/:char
+   ============================================================ */
+.kd-hero {
+  display: flex; flex-direction: column; align-items: center; gap: .3rem;
+  padding: 1.2rem 0 1rem; border-bottom: 1px solid var(--line);
+}
+.kd-big-char {
+  font-family: var(--mincho); font-size: 6rem; color: var(--ink);
+  line-height: 1; user-select: none;
+}
+.kd-meanings { font-size: 1.05rem; color: var(--ink); font-weight: 600; }
+.kd-strokes-label { font-size: .78rem; color: var(--gray); }
+
+.kd-readings { display: flex; flex-direction: column; gap: .45rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
+.kd-read-row { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.kd-read-label {
+  font-size: .72rem; font-weight: 700; color: var(--gray);
+  width: 1.4em; text-align: center; flex-shrink: 0;
+}
+.kd-on  { font-family: var(--mincho); font-size: .95rem; color: var(--ink);
+  background: color-mix(in srgb, var(--indigo) 12%, transparent);
+  padding: .15rem .55rem; border-radius: 999px; }
+.kd-kun { font-family: var(--mincho); font-size: .95rem; color: var(--ink);
+  background: color-mix(in srgb, var(--celadon-line) 20%, transparent);
+  padding: .15rem .55rem; border-radius: 999px; }
+
+.kd-section { padding: .9rem 0; border-bottom: 1px solid var(--line); }
+.kd-section:last-of-type { border-bottom: none; }
+.kd-section-title { font-size: .75rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .07em; color: var(--gray); margin-bottom: .6rem; }
+
+.kd-stroke-wrap {
+  width: min(240px, 90%); aspect-ratio: 1; margin: 0 auto;
+  background: var(--canvas-bg); border: 1px solid var(--line);
+  border-radius: 12px; overflow: hidden; display: flex;
+  align-items: center; justify-content: center; color: var(--ink);
+}
+.kd-stroke-wrap svg { width: 100%; height: 100%; display: block; }
+.kd-stroke-loading { font-size: .82rem; color: var(--gray); }
+
+.kd-example {
+  display: grid; grid-template-columns: auto auto 1fr;
+  align-items: baseline; gap: .4rem .6rem;
+  padding: .5rem .2rem; border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.kd-example:last-child { border-bottom: none; }
+.kd-example:hover { background: color-mix(in srgb, var(--ink) 5%, var(--card)); border-radius: 8px; }
+.kd-ex-word { font-family: var(--mincho); font-size: 1.1rem; color: var(--ink); }
+.kd-ex-read { font-size: .82rem; color: var(--gray); }
+.kd-ex-mean { font-size: .82rem; color: var(--gray); text-align: right; }
+
+.kd-actions { padding: 1rem 0; display: flex; justify-content: center; }
+.kd-actions .btn-primary {
+  background: var(--indigo); color: #fff; border: none; border-radius: 10px;
+  padding: .75rem 1.6rem; font-size: .95rem; cursor: pointer; font-weight: 600;
+}
+.kd-actions .btn-primary:hover { opacity: .88; }

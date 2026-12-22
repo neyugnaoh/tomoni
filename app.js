@@ -712,6 +712,10 @@ function route() {
   if (h === "/settings") return renderSettings();
   if (h === "/review") return renderReview();
   if (h === "/write") return renderWriteIntro();
+  if (h === "/write-session") return WRT ? renderWriteSession() : renderWriteIntro();
+  if (h === "/kanji") return renderKanjiHub();
+  if ((m = h.match(/^\/kanji-group\/(.+)$/))) return renderKanjiGroup(decodeURIComponent(m[1]));
+  if ((m = h.match(/^\/kanji-detail\/(.+)$/))) return renderKanjiDetail(decodeURIComponent(m[1]));
   if (h === "/journal") return renderJournal();
   if ((m = h.match(/^\/word\/(.+)$/))) return renderVocabDetail(decodeURIComponent(m[1]));
   if ((m = h.match(/^\/word-edit\/(.+)$/))) return renderVocabEdit(decodeURIComponent(m[1]));
@@ -759,7 +763,7 @@ function hubAreas() {
     { id: "journal", kanji: "記", title: t("journal"), sub: journalSub(), route: "/journal", enabled: true },
     { id: "vocab", kanji: "語", title: t("dashVocab"), sub: vocabSub(), route: "/vocab", enabled: true },
     { id: "numbers", kanji: "数", title: t("dashNumbers"), sub: t("numbersSub"), route: "/numbers", enabled: true },
-    { id: "kanji", kanji: "字", title: t("areaKanji"), sub: t("writeSub"), route: "/write", enabled: true },
+    { id: "kanji", kanji: "字", title: t("areaKanji"), sub: t("writeSub"), route: "/kanji", enabled: true },
     { id: "grammar", kanji: "文", title: t("areaGrammar"), sub: t("comingSoon"), enabled: false },
     { id: "listen", kanji: "耳", title: t("areaListen"), sub: t("comingSoon"), enabled: false },
     { id: "talk", kanji: "話", title: t("areaTalk"), sub: t("comingSoon"), enabled: false },
@@ -1689,6 +1693,168 @@ function strokeOrderUrl(kanji) {
   return `https://cdn.jsdelivr.net/gh/KanjiVG/kanjivg@master/kanji/${hex}.svg`;
 }
 
+/* ============================================================ KANJI HUB */
+
+function renderKanjiHub() {
+  const data = window.N5_KANJI_DATA || [];
+  const groups = window.N5_KANJI_GROUPS || [];
+  if (!data.length) {
+    document.getElementById("app").innerHTML = `<div class="page-wrap">${topbarMin("漢字 N5","/")}<p style="padding:1rem">Data not loaded.</p></div>`;
+    return;
+  }
+  const byGroup = new Map();
+  for (const k of groups) byGroup.set(k.key, []);
+  for (const k of data) (byGroup.get(k.group) || byGroup.get("misc")).push(k);
+
+  const rows = groups.map(g => {
+    const ks = byGroup.get(g.key) || [];
+    if (!ks.length) return "";
+    const preview = ks.slice(0, 8).map(k => `<span class="kh-prev-char">${k.char}</span>`).join("");
+    return `<button class="kh-group-card" onclick="go('/kanji-group/${encodeURIComponent(g.key)}')">
+      <div class="kh-group-top">
+        <span class="kh-group-ja">${g.labelJa}</span>
+        <span class="kh-group-en">${g.labelEn}</span>
+        <span class="kh-group-count">${ks.length}</span>
+      </div>
+      <div class="kh-group-preview">${preview}</div>
+    </button>`;
+  }).join("");
+
+  document.getElementById("app").innerHTML = `
+    <div class="page-wrap">
+      ${topbarMin("漢字 N5", "/")}
+      <div class="page-body">
+        <p class="kh-intro">${data.length} kanji · JLPT N5</p>
+        <div class="kh-grid">${rows}</div>
+        <div class="kh-write-link">
+          <button class="btn-outline" onclick="go('/write')">✏ 書く練習 (Writing Practice)</button>
+        </div>
+      </div>
+    </div>`;
+  bindBack();
+}
+
+function renderKanjiGroup(groupKey) {
+  const data = window.N5_KANJI_DATA || [];
+  const groups = window.N5_KANJI_GROUPS || [];
+  const g = groups.find(x => x.key === groupKey);
+  const ks = data.filter(k => k.group === groupKey);
+  const title = g ? `${g.labelJa} ${g.labelEn}` : groupKey;
+
+  const tiles = ks.map(k => `
+    <button class="kg-tile" onclick="go('/kanji-detail/${encodeURIComponent(k.char)}')">
+      <span class="kg-tile-char">${k.char}</span>
+      <span class="kg-tile-mean">${k.meanings[0]}</span>
+      <span class="kg-tile-strokes">${k.strokes}画</span>
+    </button>`).join("");
+
+  document.getElementById("app").innerHTML = `
+    <div class="page-wrap">
+      ${topbarMin(title, "/kanji")}
+      <div class="page-body">
+        <div class="kg-grid">${tiles}</div>
+      </div>
+    </div>`;
+  bindBack();
+}
+
+function renderKanjiDetail(char) {
+  const data = window.N5_KANJI_DATA || [];
+  const k = data.find(x => x.char === char);
+  if (!k) {
+    document.getElementById("app").innerHTML = `<div class="page-wrap">${topbarMin(char, "/kanji")}<p style="padding:1rem">Not found.</p></div>`;
+    return;
+  }
+
+  // Find vocab examples that contain this kanji
+  const examples = VOCAB.filter(w =>
+    (w.kanji && w.kanji.includes(char)) || (w.word && w.word.includes(char))
+  ).slice(0, 6);
+
+  const exHtml = examples.length ? `
+    <div class="kd-section">
+      <div class="kd-section-title">例 Examples</div>
+      ${examples.map(w => `
+        <div class="kd-example" onclick="go('/word/${encodeURIComponent(w.id)}')">
+          <span class="kd-ex-word">${w.kanji || w.word}</span>
+          <span class="kd-ex-read">${w.reading || w.romaji || ""}</span>
+          <span class="kd-ex-mean">${w.meaning_en || ""}</span>
+        </div>`).join("")}
+    </div>` : "";
+
+  const onHtml = k.on.length ? `<div class="kd-read-row"><span class="kd-read-label">音</span>${k.on.map(r=>`<span class="kd-on">${r}</span>`).join("")}</div>` : "";
+  const kunHtml = k.kun.length ? `<div class="kd-read-row"><span class="kd-read-label">訓</span>${k.kun.map(r=>`<span class="kd-kun">${r}</span>`).join("")}</div>` : "";
+  const groupKey = k.group;
+
+  document.getElementById("app").innerHTML = `
+    <div class="page-wrap">
+      ${topbarMin(char, `/kanji-group/${encodeURIComponent(groupKey)}`)}
+      <div class="page-body">
+        <div class="kd-hero">
+          <div class="kd-big-char">${char}</div>
+          <div class="kd-meanings">${k.meanings.join(", ")}</div>
+          <div class="kd-strokes-label">${k.strokes} strokes</div>
+        </div>
+        <div class="kd-readings">
+          ${onHtml}
+          ${kunHtml}
+        </div>
+        <div class="kd-section">
+          <div class="kd-section-title">筆順 Stroke order</div>
+          <div class="kd-stroke-wrap" id="kdGuide">
+            <div class="kd-stroke-loading">Loading…</div>
+          </div>
+        </div>
+        ${exHtml}
+        <div class="kd-actions">
+          <button class="btn-primary" onclick="wrtStartSingle('${esc(char)}')">✏ Practice writing</button>
+        </div>
+      </div>
+    </div>`;
+  bindBack();
+
+  // Load KanjiVG stroke order
+  const url = kanjiVgUrl(char);
+  if (!url) return;
+  fetch(url).then(r => r.text()).then(svg => {
+    const wrap = document.getElementById("kdGuide");
+    if (!wrap) return;
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(svg, "image/svg+xml");
+    const svgEl = doc.querySelector("svg");
+    if (!svgEl) return;
+    svgEl.querySelector('[id*="StrokeNumbers"]')?.remove();
+    svgEl.setAttribute("viewBox","0 0 109 109");
+    svgEl.setAttribute("width","100%");
+    svgEl.setAttribute("height","100%");
+    svgEl.removeAttribute("style");
+    // Number each stroke
+    const paths = Array.from(svgEl.querySelectorAll('[id*="StrokePaths"] path, path'));
+    paths.forEach((p, i) => {
+      p.setAttribute("stroke-width","3.5");
+      p.setAttribute("stroke","currentColor");
+      p.setAttribute("fill","none");
+      p.setAttribute("opacity", String(0.25 + (i / Math.max(paths.length - 1, 1)) * 0.75));
+    });
+    wrap.innerHTML = "";
+    wrap.appendChild(document.importNode(svgEl, true));
+  }).catch(() => {
+    const wrap = document.getElementById("kdGuide");
+    if (wrap) wrap.innerHTML = `<span style="opacity:.4;font-size:.85rem">Stroke order unavailable</span>`;
+  });
+}
+
+/* Called from kanji detail "Practice writing" — starts write session for one char */
+function wrtStartSingle(char) {
+  const data = window.N5_KANJI_DATA || [];
+  const k = data.find(x => x.char === char);
+  if (!k) return;
+  const pseudo = { id: `__kanji__${char}`, word: char, kanji: char, reading: k.kun[0] || k.on[0] || "", meaning_en: k.meanings[0] || "" };
+  WRT = { pool: [pseudo], idx: 0, revealed: false };
+  history.pushState(null, "", "#/write-session");
+  renderWriteSession();
+}
+
 function renderWriteIntro() {
   const pool = writePool();
   if (!pool.length) {
@@ -1818,7 +1984,11 @@ function renderWriteSession() {
     </div>`;
 
   bindBack("/write");
-  document.getElementById("closeX").onclick = () => { WRT = null; WRT_GUIDE = null; go("/write"); };
+  document.getElementById("closeX").onclick = () => {
+    const c = document.getElementById("wrtCanvas");
+    if (c?._wrtRO) { c._wrtRO.disconnect(); delete c._wrtRO; }
+    WRT = null; WRT_GUIDE = null; go("/write");
+  };
   document.getElementById("wrtSound").onclick = () => playWord(w);
   document.getElementById("wrtClear").onclick = () => { wrtClearCanvas(); if (WRT_GUIDE) wrtRedrawCompleted(); };
 
@@ -1949,11 +2119,12 @@ async function wrtLoadGuide(url) {
     const refPaths = Array.from((group || svgEl).querySelectorAll("path"));
     if (!refPaths.length) throw new Error();
 
-    // Size the canvas first so scale is accurate
     const canvas = document.getElementById("wrtCanvas");
     if (!canvas) throw new Error();
-    if (!canvas.width) canvas.width = canvas.offsetWidth;
-    const scale = Math.min(canvas.width, canvas.height || canvas.width) / 109;
+    // Use offsetWidth (layout size) as the authoritative size for scale calculation.
+    // canvas.width may be 0 if the rAF resize hasn't fired yet.
+    const displayW = canvas.offsetWidth || canvas.width || 300;
+    const scale = displayW / 109;
 
     // Inject SVG into guide overlay
     svgEl.setAttribute("viewBox", "0 0 109 109");
@@ -2098,14 +2269,27 @@ function wrtInitCanvas() {
   if (!canvas) return;
 
   const resize = () => {
-    const rect = canvas.getBoundingClientRect();
-    const w = Math.floor(rect.width), h = Math.floor(rect.height || rect.width);
+    // Use offsetWidth/offsetHeight (layout pixels, always available after first frame)
+    // rather than getBoundingClientRect which can return 0 before layout is complete.
+    const w = canvas.offsetWidth || canvas.parentElement?.offsetWidth || 300;
+    const h = canvas.offsetHeight || w;
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w; canvas.height = h;
       wrtClearCanvas();
+      if (WRT_GUIDE) { wrtRedrawCompleted(); wrtUpdateGuide(); }
     }
   };
-  resize();
+
+  // Defer first resize to after the browser has laid out the element.
+  requestAnimationFrame(() => {
+    resize();
+    // Stay in sync if the wrap is ever reflowed (orientation change etc.)
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(resize);
+      ro.observe(canvas);
+      canvas._wrtRO = ro; // store so we can disconnect on session teardown
+    }
+  });
 
   const ctx = canvas.getContext("2d");
   let drawing = false;

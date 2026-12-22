@@ -4,11 +4,12 @@
  * - shell:  stale-while-revalidate (fast load, updates next visit)
  * Bump VERSION when you change cached shell files.
  */
-const VERSION = "jl-v46";
+const VERSION = "jl-v48";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./reading.js",
   "./lib/lifeos-config.js", "./lib/lifeos-link.js",
-  "./data/vocab.js", "./data/bundled.js", "./manifest.json", "./icon.svg",
+  "./data/vocab.js", "./data/bundled.js", "./data/n5-kanji.js",
+  "./manifest.json", "./icon.svg",
 ];
 
 self.addEventListener("install", (e) => {

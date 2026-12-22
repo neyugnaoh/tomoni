@@ -1562,6 +1562,37 @@ function renderIntro(no) {
     const chips = (w.tags || []).map((g) => `<span class="tag-chip">${esc(g)}</span>`).join("");
     return `<div class="wl wl-tap" data-id="${w.id}">${rubyJp(w, "wl-jp")}<div class="wl-right"><span class="wl-en">${esc(w.meaning_en)}</span>${sourceLink(w)}${chips ? `<div class="wl-tags">${chips}</div>` : ""}</div><span class="wl-box ${box >= 4 ? "b" : ""}"></span></div>`;
   }).join("");
+
+  // Build kanji section — unique CJK characters in this lesson
+  const n5Map = new Map((window.N5_KANJI_DATA || []).map(k => [k.char, k]));
+  const seen = new Set();
+  const kanjiItems = [];
+  for (const w of ws) {
+    for (const ch of (w.kanji || w.word || "")) {
+      if (ch >= "\u4e00" && ch <= "\u9fff" && !seen.has(ch)) {
+        seen.add(ch);
+        const info = n5Map.get(ch);
+        const link = info
+          ? `/kanji-detail/${encodeURIComponent(ch)}`
+          : `/word/${encodeURIComponent(w.id)}`;
+        const kun = info?.kun?.[0]?.replace(/\..*/,"") || "";
+        kanjiItems.push({ ch, info, link, kun });
+      }
+    }
+  }
+  const kanjiSection = kanjiItems.length ? `
+    <div class="il-kanji-wrap">
+      <div class="section-head" style="text-align:left;margin-left:.1rem">漢字 Kanji (${kanjiItems.length})</div>
+      <div class="il-kanji-grid">
+        ${kanjiItems.map(({ ch, info, link, kun }) => `
+          <button class="il-kanji-chip" onclick="go('${link}')">
+            <span class="il-kanji-char">${ch}</span>
+            <span class="il-kanji-sub">${info ? esc(info.meanings[0]) : "→"}</span>
+            ${kun ? `<span class="il-kanji-kun">${esc(kun)}</span>` : ""}
+          </button>`).join("")}
+      </div>
+    </div>` : "";
+
   app().innerHTML = `${topbarMin(title)}
     <div class="view intro">
       <div class="big">${esc(title)}</div>
@@ -1570,6 +1601,7 @@ function renderIntro(no) {
         <button class="btn btn-ink btn-block btn-lg" id="learnBtn">${t("learn")}</button>
         <button class="btn btn-ink-outline btn-block btn-lg" id="testBtn">${t("test")}</button>
       </div>
+      ${kanjiSection}
       <div class="section-head" style="text-align:left;margin-left:.1rem">${t("reviewWords")}</div>
       <div class="wordlist">${list}</div>
     </div>`;

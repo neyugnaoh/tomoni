@@ -855,6 +855,37 @@ html[data-theme="pencil"] { --canvas-bg: #f5f0e8; --canvas-ink: #1a1710; --canva
 }
 
 /* ============================================================
+   INLINE KANJI  — lesson intro kanji strip
+   ============================================================ */
+.il-kanji-wrap { margin: .6rem 0 .2rem; }
+.il-kanji-grid {
+  display: flex; flex-wrap: wrap; gap: .45rem; padding: .3rem 0;
+}
+.il-kanji-chip {
+  display: flex; flex-direction: column; align-items: center;
+  gap: .1rem; padding: .55rem .5rem .45rem;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; cursor: pointer; min-width: 56px;
+  transition: background .12s;
+}
+.il-kanji-chip:hover, .il-kanji-chip:active {
+  background: color-mix(in srgb, var(--indigo) 10%, var(--card));
+  border-color: var(--indigo);
+}
+.il-kanji-char {
+  font-family: var(--mincho); font-size: 1.7rem; color: var(--ink);
+  line-height: 1;
+}
+.il-kanji-sub {
+  font-size: .62rem; color: var(--gray); text-align: center;
+  max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.il-kanji-kun {
+  font-size: .6rem; color: var(--indigo); font-family: var(--mincho);
+  opacity: .8;
+}
+
+/* ============================================================
    KANJI HUB  /kanji
    ============================================================ */
 .kh-intro { font-size: .82rem; color: var(--gray); margin: .25rem 0 .75rem; }

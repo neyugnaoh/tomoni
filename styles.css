@@ -957,6 +957,34 @@ html[data-theme="pencil"] { --canvas-bg: #f5f0e8; --canvas-ink: #1a1710; --canva
 .kl-ruby rt { font-size: .6em; color: var(--gray); font-weight: 400; }
 
 /* ============================================================
+   TAG LESSON FILTER  — /tag/:name pill row
+   ============================================================ */
+.tf-row {
+  display: flex; flex-wrap: wrap; gap: .35rem;
+  padding: .5rem 0 .3rem;
+}
+.tf-all, .tf-pill {
+  display: inline-flex; align-items: center; gap: .25rem;
+  padding: .3rem .65rem; border-radius: 999px;
+  font-size: .78rem; font-weight: 600; cursor: pointer;
+  border: 1.5px solid var(--line); background: var(--card);
+  color: var(--gray); transition: background .12s, border-color .12s, color .12s;
+}
+.tf-all.tf-active, .tf-pill.tf-active {
+  background: var(--indigo); border-color: var(--indigo); color: #fff;
+}
+.tf-all:not(.tf-active):hover, .tf-pill:not(.tf-active):hover {
+  border-color: var(--indigo); color: var(--indigo);
+}
+.tf-cnt {
+  font-size: .68rem; opacity: .75;
+  background: rgba(255,255,255,.25); border-radius: 999px;
+  padding: 0 .3rem; margin-left: .1rem;
+}
+.tf-pill:not(.tf-active) .tf-cnt { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.tf-sub { margin-top: .2rem; }
+
+/* ============================================================
    INLINE KANJI  — lesson intro kanji strip
    ============================================================ */
 .il-kanji-wrap { margin: .6rem 0 .2rem; }

@@ -1611,23 +1611,83 @@ function renderIntro(no) {
   document.getElementById("testBtn").onclick = () => go("/quiz/" + no);
 }
 
-function renderTagIntro(tag) {
-  const ws = BY_TAG[tag] || []; if (!ws.length) { go("/"); return; }
+/* Lesson filter state for tag view — persists across re-renders of same tag */
+let TAG_FILTER = { tag: null, on: null }; // on = Set of included lesson numbers, null = all
+
+function renderTagIntro(tag, _scrollTop) {
+  const all = BY_TAG[tag] || []; if (!all.length) { go("/"); return; }
+
+  // Reset filter when switching to a different tag
+  if (TAG_FILTER.tag !== tag) {
+    TAG_FILTER = { tag, on: null };
+  }
+
+  // Lessons present in this tag, sorted
+  const lessonNos = [...new Set(all.map(w => w.lesson))].filter(Boolean).sort((a, b) => a - b);
+  const multiLesson = lessonNos.length > 1;
+
+  // Active set (null = all)
+  const on = TAG_FILTER.on;
+  const ws = on ? all.filter(w => on.has(w.lesson)) : all;
+
   const list = ws.map((w) => {
     const box = S.progress[w.id]?.box || 0;
     return `<div class="wl wl-tap" data-id="${w.id}">${rubyJp(w, "wl-jp")}<div class="wl-right"><span class="wl-en">${esc(w.meaning_en)}</span><span class="wl-lesson-tag">${t("lesson")} ${w.lesson}</span></div><span class="wl-box ${box >= 4 ? "b" : ""}"></span></div>`;
   }).join("");
+
+  const filterRow = multiLesson ? `
+    <div class="tf-row">
+      <button class="tf-all ${!on ? "tf-active" : ""}" id="tfAll">All</button>
+      ${lessonNos.map(n => {
+        const active = on ? on.has(n) : true;
+        const cnt = all.filter(w => w.lesson === n).length;
+        return `<button class="tf-pill ${active ? "tf-active" : ""}" data-lesson="${n}">L${n}<span class="tf-cnt">${cnt}</span></button>`;
+      }).join("")}
+    </div>` : "";
+
   app().innerHTML = `${topbarMin(esc(tag), "/lessons")}
     <div class="view intro">
       <div class="big">${esc(tag)}</div>
-      <div class="sub">${t("wordsN", ws.length)}</div>
-      <button class="btn btn-ink btn-block btn-lg" id="testBtn">${t("test")}</button>
+      ${filterRow}
+      <div class="sub tf-sub">${t("wordsN", ws.length)}${on ? ` · ${on.size} lesson${on.size > 1 ? "s" : ""}` : ""}</div>
+      <button class="btn btn-ink btn-block btn-lg" id="testBtn" ${ws.length < 2 ? "disabled" : ""}>${t("test")}</button>
       <div class="section-head" style="text-align:left;margin-left:.1rem">${t("reviewWords")}</div>
       <div class="wordlist">${list}</div>
     </div>`;
+
   bindBack("/lessons");
+
+  // Restore scroll
+  if (_scrollTop) app().parentElement?.scrollTo?.(0, _scrollTop);
+
+  // Word tap
   app().querySelectorAll(".wl-tap").forEach((el) => el.onclick = () => go("/word/" + encodeURIComponent(el.dataset.id)));
-  document.getElementById("testBtn").onclick = () => go("/quiz-tag/" + encodeURIComponent(tag));
+
+  // Test with filtered words
+  document.getElementById("testBtn").onclick = () => {
+    if (ws.length < 2) return;
+    startQuiz({ type: "tag", tag, words: ws });
+  };
+
+  if (!multiLesson) return;
+
+  // "All" pill
+  document.getElementById("tfAll").onclick = () => {
+    TAG_FILTER.on = null;
+    renderTagIntro(tag, app().scrollTop);
+  };
+
+  // Lesson pills — toggle individual lessons
+  app().querySelectorAll(".tf-pill").forEach(btn => {
+    btn.onclick = () => {
+      const n = Number(btn.dataset.lesson);
+      const cur = TAG_FILTER.on ? new Set(TAG_FILTER.on) : new Set(lessonNos);
+      if (cur.has(n)) { cur.delete(n); } else { cur.add(n); }
+      // If all lessons selected, collapse back to null (All)
+      TAG_FILTER.on = cur.size === lessonNos.length ? null : cur.size === 0 ? new Set([n]) : cur;
+      renderTagIntro(tag, app().scrollTop);
+    };
+  });
 }
 
 /* ------------------------------------------------------------- LEARN cards */
@@ -2574,7 +2634,7 @@ function startQuiz(opts) {
     if (due.length < 8) { const extra = VOCAB.filter((w) => !due.includes(w)).sort((a, b) => (S.progress[a.id]?.box || 0) - (S.progress[b.id]?.box || 0)); due = due.concat(extra.slice(0, 12 - due.length)); }
     words = shuffle(due).slice(0, 12); pool = VOCAB; count = Math.max(6, Math.min(12, words.length));
   } else if (opts.type === "tag") {
-    words = BY_TAG[opts.tag] || []; if (!words.length) { go("/"); return; }
+    words = opts.words || (BY_TAG[opts.tag] || []); if (!words.length) { go("/"); return; }
     pool = words.length >= 5 ? words : VOCAB; count = Math.min(12, Math.max(6, words.length));
   } else {
     words = BY_LESSON[opts.lesson] || []; if (!words.length) { go("/"); return; }

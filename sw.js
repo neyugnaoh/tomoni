@@ -4,11 +4,12 @@
  * - shell:  stale-while-revalidate (fast load, updates next visit)
  * Bump VERSION when you change cached shell files.
  */
-const VERSION = "jl-v51";
+const VERSION = "jl-v52";
+const KVG_CACHE = "jl-kanjivg"; // stroke-order SVGs: immutable, survive version bumps
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./reading.js",
   "./lib/lifeos-config.js", "./lib/lifeos-link.js",
-  "./data/vocab.js", "./data/bundled.js", "./data/n5-kanji.js",
+  "./data/vocab.js", "./data/bundled.js", "./data/n5-kanji.js", "./data/kanji-extra.js",
   "./manifest.json", "./icon.svg",
 ];
 
@@ -18,7 +19,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== KVG_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -28,6 +29,12 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   const sameOrigin = url.origin === location.origin;
+
+  // KanjiVG stroke SVGs (jsDelivr): cache-first so writing practice works offline after first view.
+  if (url.hostname === "cdn.jsdelivr.net" && url.pathname.includes("/KanjiVG/")) {
+    e.respondWith(caches.open(KVG_CACHE).then((c) => c.match(req).then((hit) => hit || fetch(req).then((res) => { if (res && res.ok) c.put(req, res.clone()); return res; }))));
+    return;
+  }
 
   // Media: cache-first (files never change — keyed by id).
   // Only cache successful responses, so a transient 404 (e.g. an image fetched

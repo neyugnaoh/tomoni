@@ -220,14 +220,16 @@ const I18N = {
 let LANG = "vi";
 function t(key, ...a) { const v = (I18N[LANG] && I18N[LANG][key]) ?? I18N.en[key] ?? key; return typeof v === "function" ? v(...a) : v; }
 
+const L3 = (vi, en, ja) => (LANG === "ja" ? ja : LANG === "en" ? en : vi);
+
 /* ------------------------------------------------------------------- state */
 const SKEY = "jl-state-v1";
 // History entry shape: { added: [wordId], reviewed: [wordId], videoIds: [youtubeId] }
 // All-time, keyed by YYYY-MM-DD. Grows indefinitely (small — just numbers + ids).
 const DEFAULT_STATE = () => ({
-  progress: {}, lessons: {},
+  progress: {}, lessons: {}, kanji: {}, lastLesson: null,
   stats: { streak: 0, lastStudied: null, xp: 0, dailyXp: 0, dailyDate: null, dailyGoal: 40, history: {} },
-  settings: { lang: "vi", strict: false, sound: true, voice: null, ttsOn: false, ttsUrl: "", azVoice: "ja-JP-NanamiNeural" },
+  settings: { reviewScope: null, tagFilter: {}, lang: "vi", strict: false, sound: true, voice: null, ttsOn: false, ttsUrl: "", azVoice: "ja-JP-NanamiNeural" },
 });
 let S = load();
 function load() { try { const r = JSON.parse(localStorage.getItem(SKEY)); if (r && r.progress) return Object.assign(DEFAULT_STATE(), r); } catch {} return DEFAULT_STATE(); }
@@ -687,6 +689,16 @@ function toast(msg) { const el = document.getElementById("toast"); el.textConten
 /* ------------------------------------------------------------------ router */
 const app = () => document.getElementById("app");
 function go(h) { location.hash = h; }
+// Contextual back: remember visited routes, return to the previous one (fallback if none).
+const NAV = [];
+function navTrack() {
+  const h = location.hash.replace(/^#/, "") || "/";
+  if (NAV[NAV.length - 1] !== h) { NAV.push(h); if (NAV.length > 60) NAV.shift(); }
+}
+function goBack(fallback = "/") {
+  NAV.pop();
+  go(NAV[NAV.length - 1] || fallback);
+}
 
 function cycleTheme() {
   const next = { paper: "dark", dark: "eink", eink: "pencil", pencil: "paper" };
@@ -697,6 +709,7 @@ function cycleTheme() {
 const THEME_ICON = { paper: "☀", dark: "●", eink: "◻", pencil: "✏" };
 
 function route() {
+  navTrack();
   const h = location.hash.replace(/^#/, "") || "/";
   let m;
   if ((m = h.match(/^\/lesson\/(-?\d+)$/))) return renderIntro(parseInt(m[1], 10));
@@ -748,7 +761,7 @@ function bindHub() { const s = document.getElementById("settingsBtn"); if (s) s.
 // bindBack is kept as a no-op — back routes are now baked into topbarMin's inline onclick.
 function bindBack() {}
 function topbarMin(title, back = "/") {
-  return `<div class="topbar-min"><button class="icon-btn" aria-label="back" onclick="go('${back}')">${ICON.back}</button><span class="title">${esc(title)}</span><span class="spacer"></span><button class="icon-btn topbar-theme-btn" aria-label="theme" onclick="cycleTheme()" id="topbarThemeBtn">${THEME_ICON[THEME] || "◑"}</button></div>`;
+  return `<div class="topbar-min"><button class="icon-btn" aria-label="back" onclick="goBack('${back}')">${ICON.back}</button><span class="title">${esc(title)}</span><span class="spacer"></span><button class="icon-btn topbar-theme-btn" aria-label="theme" onclick="cycleTheme()" id="topbarThemeBtn">${THEME_ICON[THEME] || "◑"}</button></div>`;
 }
 
 /* -------------------------------------------------------------------- HUB (home) */
@@ -765,11 +778,26 @@ function hubAreas() {
     { id: "journal", kanji: "記", title: t("journal"), sub: journalSub(), route: "/journal", enabled: true },
     { id: "vocab", kanji: "語", title: t("dashVocab"), sub: vocabSub(), route: "/vocab", enabled: true },
     { id: "numbers", kanji: "数", title: t("dashNumbers"), sub: t("numbersSub"), route: "/numbers", enabled: true },
-    { id: "kanji", kanji: "字", title: t("areaKanji"), sub: t("writeSub"), route: "/kanji", enabled: true },
+    { id: "kanji", kanji: "字", title: t("areaKanji"), sub: kanjiHubSub(), route: "/kanji", enabled: true },
     { id: "grammar", kanji: "文", title: t("areaGrammar"), sub: t("comingSoon"), enabled: false },
     { id: "listen", kanji: "耳", title: t("areaListen"), sub: t("comingSoon"), enabled: false },
     { id: "talk", kanji: "話", title: t("areaTalk"), sub: t("comingSoon"), enabled: false },
   ];
+}
+// "Up next" suggestions for the hub: most useful first.
+function hubNext() {
+  const acts = [];
+  const due = reviewQueue().length;
+  if (due) acts.push({ ico: "復", title: L3(`Ôn ${due} từ đến hạn`, `Review ${due} due words`, `${due}語を復習`), sub: "", run: () => go("/review") });
+  const core = LESSONS.filter((n) => n >= 1);
+  const cur = S.lastLesson && BY_LESSON[S.lastLesson] ? S.lastLesson : core.find((n) => lessonMastery(n) < 100) || core[0];
+  if (cur != null && BY_LESSON[cur]) {
+    const started = !!S.lastLesson;
+    acts.push({ ico: "語", title: started ? L3(`Tiếp tục Bài ${cur}`, `Continue Lesson ${cur}`, `第${cur}課を続ける`) : L3(`Bắt đầu Bài ${cur}`, `Start Lesson ${cur}`, `第${cur}課を始める`), sub: `${lessonMastery(cur)}%`, run: () => go("/lesson/" + cur) });
+  }
+  const kd = dueKanji().length;
+  if (kd) acts.push({ ico: "字", title: L3(`Luyện viết ${kd} kanji`, `Practice ${kd} kanji`, `${kd}漢字を練習`), sub: "", run: () => wrtStartDue() });
+  return acts;
 }
 function renderHub() {
   const goal = S.stats.dailyGoal;
@@ -781,8 +809,12 @@ function renderHub() {
       <span class="area-txt"><b>${esc(a.title)}</b><small>${esc(a.sub)}</small></span>
       ${a.enabled ? `<span class="area-arrow">${ICON.next}</span>` : ""}
     </button>`).join("");
+  const nx = hubNext();
+  const nextHtml = nx.length ? `<button class="next-card" data-nx="0"><span class="next-ico">${nx[0].ico}</span><span class="next-txt"><small>${L3("Tiếp theo", "Up next", "次はこれ")}</small><b>${esc(nx[0].title)}</b>${nx[0].sub ? `<small>${esc(nx[0].sub)}</small>` : ""}</span><span class="area-arrow">${ICON.next}</span></button>
+      ${nx.length > 1 ? `<div class="next-chips">${nx.slice(1).map((a, i) => `<button class="next-chip" data-nx="${i + 1}"><span>${a.ico}</span>${esc(a.title)}</button>`).join("")}</div>` : ""}` : "";
   app().innerHTML = `${hubHeader()}
     <div class="view">
+      ${nextHtml}
       <div class="goal">
         <div class="ring" style="--p:${pct}"><span class="ring-dot"></span></div>
         <div><div class="g-main">${pct >= 100 ? t("goalDone") : t("dailyGoal")}</div><div class="g-sub">${dx} / ${goal} ${t("xpToday")}</div></div>
@@ -790,6 +822,7 @@ function renderHub() {
       <div class="areas">${cards}</div>
     </div>`;
   bindHub();
+  app().querySelectorAll("[data-nx]").forEach((b) => b.onclick = () => nx[Number(b.dataset.nx)].run());
   app().querySelectorAll(".area").forEach((b) => b.onclick = () => {
     if (b.dataset.enabled !== "true") { toast(t("comingSoon")); return; }
     if (b.dataset.route) go(b.dataset.route);
@@ -1108,9 +1141,10 @@ function fmtDate(ms) {
 // The review queue = everything due now + a capped batch of never-seen words
 // (so freshly-saved vocab is reviewable immediately, Anki-style).
 const NEW_PER_SESSION = 20;
+function reviewScopeOk(w) { const sc = S.settings.reviewScope; return !sc || sc.includes(w.lesson); }
 function reviewQueue() {
-  const due = allDue();
-  const newCards = VOCAB.filter((w) => !S.progress[w.id]).slice(0, NEW_PER_SESSION);
+  const due = allDue().filter(reviewScopeOk);
+  const newCards = VOCAB.filter((w) => !S.progress[w.id] && reviewScopeOk(w)).slice(0, NEW_PER_SESSION);
   return due.concat(newCards);
 }
 function reviewSub() { const n = reviewQueue().length; return n ? t("dueCount", n) : t("allCaught"); }
@@ -1216,6 +1250,24 @@ function renderJournal() {
 
 /* ------------------------------------------------------- DUE-TODAY REVIEW */
 let REVIEW = null;
+function reviewScopeHtml() {
+  const nos = LESSONS.filter((n) => n >= 1); if (nos.length < 2) return "";
+  const sc = S.settings.reviewScope;
+  return `<div class="tf-row rv-scope"><button class="tf-all ${!sc ? "tf-active" : ""}" data-scope="all">${L3("Tất cả", "All", "全部")}</button>${nos.map((n) => `<button class="tf-pill ${!sc || sc.includes(n) ? "tf-active" : ""}" data-scope="${n}">L${n}</button>`).join("")}</div>`;
+}
+function bindReviewScope() {
+  const nos = LESSONS.filter((n) => n >= 1);
+  app().querySelectorAll("[data-scope]").forEach((b) => b.onclick = () => {
+    const v = b.dataset.scope;
+    if (v === "all") S.settings.reviewScope = null;
+    else {
+      const cur = new Set(S.settings.reviewScope || nos); const n = Number(v);
+      cur.has(n) ? cur.delete(n) : cur.add(n);
+      S.settings.reviewScope = cur.size === nos.length || cur.size === 0 ? null : [...cur].sort((a, b) => a - b);
+    }
+    save(); REVIEW = null; renderReview();
+  });
+}
 function renderReview() {
   // Fresh queue on entry (or after a finished run).
   if (!REVIEW || REVIEW.i >= REVIEW.queue.length) {
@@ -1223,12 +1275,12 @@ function renderReview() {
   }
   if (!REVIEW.queue.length) {
     app().innerHTML = `${topbarMin(t("reviewTitle"))}
-      <div class="view center"><div class="rv-empty">
+      <div class="view center">${reviewScopeHtml()}<div class="rv-empty">
         <div class="rv-empty-ico">${ICON.maru}</div>
         <div class="rv-empty-txt">${t("nothingDue")}</div>
         <button class="btn btn-ink btn-block btn-lg mt" id="rvHome">OK</button>
       </div></div>`;
-    bindBack("/"); document.getElementById("rvHome").onclick = () => go("/");
+    bindBack("/"); document.getElementById("rvHome").onclick = () => go("/"); bindReviewScope();
     return;
   }
   const w = REVIEW.queue[REVIEW.i];
@@ -1241,6 +1293,7 @@ function renderReview() {
     </div>` : `<div class="rv-hint">${t("tapReveal")}</div>`;
   app().innerHTML = `${topbarMin(t("reviewTitle"))}
     <div class="view review">
+      ${REVIEW.i === 0 ? reviewScopeHtml() : ""}
       <div class="rv-top"><span class="rv-remaining">${t("dueCount", remaining)}</span></div>
       <div class="rv-card${REVIEW.flipped ? " flipped" : ""}" id="rvCard">
         ${w.picture ? `<img class="rv-pic" src="${esc(picSrc(w.picture))}" alt="">` : ""}
@@ -1558,6 +1611,7 @@ async function renderVocabEdit(id) {
 /* ------------------------------------------------------------ LESSON INTRO */
 function renderIntro(no) {
   const ws = BY_LESSON[no] || []; if (!ws.length) { go("/"); return; }
+  if (S.lastLesson !== no) { S.lastLesson = no; save(); }
   const title = no === 0 ? t("extra") : `${t("lesson")} ${no}`;
   const list = ws.map((w) => {
     const box = S.progress[w.id]?.box || 0;
@@ -1566,14 +1620,13 @@ function renderIntro(no) {
   }).join("");
 
   // Build kanji section — unique CJK characters in this lesson
-  const n5Map = new Map((window.N5_KANJI_DATA || []).map(k => [k.char, k]));
   const seen = new Set();
   const kanjiItems = [];
   for (const w of ws) {
     for (const ch of (w.kanji || w.word || "")) {
       if (ch >= "\u4e00" && ch <= "\u9fff" && !seen.has(ch)) {
         seen.add(ch);
-        const info = n5Map.get(ch);
+        const info = kanjiInfo(ch);
         const link = `/kanji-lesson/${no}`;
         const kun = info?.kun?.[0]?.replace(/\..*/,"") || "";
         kanjiItems.push({ ch, info, link, kun });
@@ -1581,8 +1634,8 @@ function renderIntro(no) {
     }
   }
   const kanjiSection = kanjiItems.length ? `
-    <div class="il-kanji-wrap">
-      <div class="section-head" style="text-align:left;margin-left:.1rem">漢字 Kanji (${kanjiItems.length})</div>
+    <details class="il-kanji-wrap"${kanjiItems.length <= 8 ? " open" : ""}>
+      <summary class="section-head il-sum">漢字 Kanji (${kanjiItems.length}) · ${kanjiItems.filter((k) => kanjiLearned(k.ch)).length} ${L3("đã học", "learned", "習得")}</summary>
       <div class="il-kanji-grid">
         ${kanjiItems.map(({ ch, info, link, kun }) => `
           <button class="il-kanji-chip" onclick="go('${link}')">
@@ -1591,9 +1644,9 @@ function renderIntro(no) {
             ${kun ? `<span class="il-kanji-kun">${esc(kun)}</span>` : ""}
           </button>`).join("")}
       </div>
-    </div>` : "";
+    </details>` : "";
 
-  app().innerHTML = `${topbarMin(title)}
+  app().innerHTML = `${topbarMin(title, "/lessons")}
     <div class="view intro">
       <div class="big">${esc(title)}</div>
       <div class="sub">${t("wordsN", ws.length)} · ${t("learnFirst")}</div>
@@ -1614,12 +1667,18 @@ function renderIntro(no) {
 /* Lesson filter state for tag view — persists across re-renders of same tag */
 let TAG_FILTER = { tag: null, on: null }; // on = Set of included lesson numbers, null = all
 
+function saveTagFilter(tag) {
+  S.settings.tagFilter = S.settings.tagFilter || {};
+  if (TAG_FILTER.on) S.settings.tagFilter[tag] = [...TAG_FILTER.on]; else delete S.settings.tagFilter[tag];
+  save();
+}
 function renderTagIntro(tag, _scrollTop) {
   const all = BY_TAG[tag] || []; if (!all.length) { go("/"); return; }
 
   // Reset filter when switching to a different tag
   if (TAG_FILTER.tag !== tag) {
-    TAG_FILTER = { tag, on: null };
+    const saved = (S.settings.tagFilter || {})[tag];
+    TAG_FILTER = { tag, on: saved ? new Set(saved) : null };
   }
 
   // Lessons present in this tag, sorted
@@ -1673,7 +1732,7 @@ function renderTagIntro(tag, _scrollTop) {
 
   // "All" pill
   document.getElementById("tfAll").onclick = () => {
-    TAG_FILTER.on = null;
+    TAG_FILTER.on = null; saveTagFilter(tag);
     renderTagIntro(tag, app().scrollTop);
   };
 
@@ -1685,6 +1744,7 @@ function renderTagIntro(tag, _scrollTop) {
       if (cur.has(n)) { cur.delete(n); } else { cur.add(n); }
       // If all lessons selected, collapse back to null (All)
       TAG_FILTER.on = cur.size === lessonNos.length ? null : cur.size === 0 ? new Set([n]) : cur;
+      saveTagFilter(tag);
       renderTagIntro(tag, app().scrollTop);
     };
   });
@@ -1694,6 +1754,7 @@ function renderTagIntro(tag, _scrollTop) {
 let LRN = null;
 function renderLearn(no) {
   const ws = BY_LESSON[no] || []; if (!ws.length) { go("/"); return; }
+  if (S.lastLesson !== no) { S.lastLesson = no; save(); }
   // Learn goes in lesson order (not shuffled) so new words build up predictably;
   // only the test shuffles. The card is navigable back and forth.
   if (!LRN || LRN.no !== no) LRN = { no, order: ws, idx: 0, flipped: false };
@@ -1728,7 +1789,7 @@ function renderLearn(no) {
       </div>
     </div>`;
   bindBack("/lesson/" + no);
-  document.getElementById("closeX").onclick = () => go("/lesson/" + no);
+  document.getElementById("closeX").onclick = () => goBack("/lesson/" + no);
   document.getElementById("sp").onclick = () => playWord(w);
   const spBack = document.getElementById("spBack");
   if (spBack) spBack.onclick = (e) => { e.stopPropagation(); playWord(w); };
@@ -1817,10 +1878,10 @@ function renderKanjiHub() {
       ${topbarMin("漢字", "/")}
       <div class="page-body">
         <button class="kh-lesson-entry" onclick="go('/kanji-lessons')">
-          <span class="kh-le-icon">📚</span>
+          <span class="kh-le-icon">課</span>
           <div class="kh-le-text">
-            <div class="kh-le-title">By Lesson</div>
-            <div class="kh-le-sub">Kanji grouped by Minna no Nihongo lesson</div>
+            <div class="kh-le-title">${L3("Theo bài học", "By lesson", "課ごと")}</div>
+            <div class="kh-le-sub">${L3("Kanji theo từng bài Minna no Nihongo", "Kanji grouped by Minna no Nihongo lesson", "みんなの日本語の課別")}</div>
           </div>
           <span class="kh-le-arr">›</span>
         </button>
@@ -1860,10 +1921,9 @@ function renderKanjiGroup(groupKey) {
 }
 
 function renderKanjiDetail(char) {
-  const data = window.N5_KANJI_DATA || [];
-  const k = data.find(x => x.char === char);
+  const k = kanjiInfo(char);
   if (!k) {
-    document.getElementById("app").innerHTML = `<div class="page-wrap">${topbarMin(char, "/kanji")}<p style="padding:1rem">Not found.</p></div>`;
+    app().innerHTML = `${topbarMin(char, "/kanji")}<div class="view"><p class="center muted mt">Not found.</p></div>`;
     return;
   }
 
@@ -1889,12 +1949,12 @@ function renderKanjiDetail(char) {
 
   document.getElementById("app").innerHTML = `
     <div class="page-wrap">
-      ${topbarMin(char, `/kanji-group/${encodeURIComponent(groupKey)}`)}
+      ${topbarMin(char, groupKey ? `/kanji-group/${encodeURIComponent(groupKey)}` : "/kanji")}
       <div class="page-body">
         <div class="kd-hero">
           <div class="kd-big-char">${char}</div>
           <div class="kd-meanings">${k.meanings.join(", ")}</div>
-          <div class="kd-strokes-label">${k.strokes} strokes</div>
+          <div class="kd-strokes-label">${k.strokes ? k.strokes + " strokes · " : ""}${kanjiDots(char)}</div>
         </div>
         <div class="kd-readings">
           ${onHtml}
@@ -1915,7 +1975,7 @@ function renderKanjiDetail(char) {
   bindBack();
 
   // Load KanjiVG stroke order
-  const url = kanjiVgUrl(char);
+  const url = strokeOrderUrl(char);
   if (!url) return;
   fetch(url).then(r => r.text()).then(svg => {
     const wrap = document.getElementById("kdGuide");
@@ -1945,126 +2005,137 @@ function renderKanjiDetail(char) {
   });
 }
 
+/* ---- kanji data lookup + progress ---- */
+let _kanjiMap = null;
+function kanjiInfo(ch) {
+  if (!_kanjiMap) _kanjiMap = new Map((window.N5_KANJI_DATA || []).map((k) => [k.char, { ...k, n5: true }]));
+  const hit = _kanjiMap.get(ch); if (hit) return hit;
+  const e = (window.KANJI_EXTRA || {})[ch];
+  return e ? { char: ch, on: e[0], kun: e[1], meanings: [e[2]], n5: false } : null;
+}
+const KANJI_IVL = [0, 1, 2, 4, 8, 16];
+const dayNum = () => Math.floor(Date.now() / 864e5);
+function kanjiBox(ch) { return S.kanji[ch]?.box || 0; }
+function kanjiLearned(ch) { return kanjiBox(ch) >= 3; }
+function kanjiIsDue(ch) { const r = S.kanji[ch]; return !!r && r.due <= dayNum(); }
+function dueKanji() { return Object.keys(S.kanji).filter(kanjiIsDue); }
+function kanjiRecord(ch, ok) {
+  const r = S.kanji[ch] || { box: 0, ok: 0, bad: 0, due: 0 };
+  if (ok) { r.ok++; r.box = Math.min(5, r.box + 1); } else { r.bad++; r.box = Math.max(0, r.box - 1); }
+  r.due = dayNum() + KANJI_IVL[r.box];
+  S.kanji[ch] = r; save();
+}
+function kanjiHubSub() {
+  const learned = Object.keys(S.kanji).filter(kanjiLearned).length, due = dueKanji().length;
+  const base = learned ? L3(`${learned} kanji đã học`, `${learned} kanji learned`, `${learned}漢字習得`) : t("writeSub");
+  return due ? `${base} · ${L3(`${due} cần ôn`, `${due} due`, `${due}件復習`)}` : base;
+}
+function kanjiDots(ch) {
+  const b = kanjiBox(ch);
+  return `<span class="k-dots" aria-label="${b}/5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= b ? "on" : ""}"></i>`).join("")}</span>`;
+}
+
 /* Helper — build a pseudo vocab entry for a bare kanji character */
 function kanjiPseudo(char) {
-  const info = (window.N5_KANJI_DATA || []).find(k => k.char === char);
+  const info = kanjiInfo(char);
   return {
     id: `__kanji__${char}`,
     word: char, kanji: char,
-    reading: info ? (info.kun[0]?.replace(/\..*/,"") || info.on[0] || "") : "",
+    reading: info ? (info.kun[0]?.replace(/\..*/, "") || info.on[0] || "") : "",
     meaning_en: info ? info.meanings[0] : char,
   };
 }
 
 /* Called from kanji detail "Practice writing" — starts write session for one char */
+function wrtStartDue() {
+  const pool = dueKanji().slice(0, 10).map(kanjiPseudo);
+  if (!pool.length) { toast(L3("Không có kanji cần ôn", "No kanji due", "復習する漢字はありません")); return; }
+  WRT = { pool: shuffle(pool), idx: 0, revealed: false, back: "/kanji" };
+  go("/write-session");
+}
 function wrtStartSingle(char, back) {
   const pseudo = kanjiPseudo(char);
   WRT = { pool: [pseudo], idx: 0, revealed: false, back: back || "/kanji" };
-  history.pushState(null, "", "#/write-session");
-  renderWriteSession();
+  go("/write-session");
 }
 
 /* Start write session for all kanji in a lesson */
 function wrtStartLesson(no, chars) {
   const pool = chars.map(c => kanjiPseudo(c));
   WRT = { pool: shuffle([...pool]), idx: 0, revealed: false, back: `/kanji-lesson/${no}` };
-  history.pushState(null, "", "#/write-session");
-  renderWriteSession();
+  go("/write-session");
 }
 
 /* ============================================================ KANJI-BY-LESSON */
 
-/* Extract unique kanji from a word list; returns [{char, words:[{id,display,reading}]}] */
+/* Extract unique kanji from a word list; returns [{char, info, words[]}] */
 function lessonKanjiItems(ws) {
-  const n5Map = new Map((window.N5_KANJI_DATA || []).map(k => [k.char, k]));
-  const map = new Map(); // char → {char, n5, words[]}
+  const map = new Map();
   for (const w of ws) {
     for (const ch of (w.kanji || w.word || "")) {
       if (ch < "\u4e00" || ch > "\u9fff") continue;
-      if (!map.has(ch)) map.set(ch, { char: ch, n5: n5Map.get(ch) || null, words: [] });
+      if (!map.has(ch)) map.set(ch, { char: ch, info: kanjiInfo(ch), words: [] });
       map.get(ch).words.push(w);
     }
   }
   return [...map.values()];
 }
 
-/* /kanji-lessons — overview: all lessons with their kanji count */
+/* /kanji-lessons — overview: all lessons with their kanji count + progress */
 function renderKanjiLessons() {
-  const lessons = Object.keys(BY_LESSON).map(Number).filter(n => n > 0).sort((a,b) => a-b);
-  const rows = lessons.map(no => {
-    const ws = BY_LESSON[no] || [];
-    const items = lessonKanjiItems(ws);
+  const lessons = Object.keys(BY_LESSON).map(Number).filter((n) => n > 0).sort((a, b) => a - b);
+  const rows = lessons.map((no) => {
+    const items = lessonKanjiItems(BY_LESSON[no] || []);
     if (!items.length) return "";
-    const preview = items.slice(0, 8).map(it => `<span class="kll-prev">${it.char}</span>`).join("");
+    const learned = items.filter((i) => kanjiLearned(i.char)).length;
+    const due = items.filter((i) => kanjiIsDue(i.char)).length;
+    const pct = Math.round((learned / items.length) * 100);
+    const preview = items.slice(0, 8).map((it) => `<span class="kll-prev${kanjiLearned(it.char) ? " ok" : ""}">${it.char}</span>`).join("");
     return `<button class="kll-row" onclick="go('/kanji-lesson/${no}')">
       <div class="kll-left">
         <span class="kll-no">${t("lesson")} ${no}</span>
-        <span class="kll-count">${items.length}漢字</span>
+        <span class="kll-count">${learned}/${items.length} 漢字${due ? ` · ${due}↻` : ""}</span>
+        <span class="kll-bar"><i style="width:${pct}%"></i></span>
       </div>
       <div class="kll-preview">${preview}</div>
     </button>`;
-  }).filter(Boolean).join("");
-
-  document.getElementById("app").innerHTML = `
-    <div class="page-wrap">
-      ${topbarMin("漢字 by Lesson", "/kanji")}
-      <div class="page-body">
-        ${rows || `<p class="center muted mt">No kanji found.</p>`}
-      </div>
-    </div>`;
-  bindBack("/kanji");
+  }).join("");
+  app().innerHTML = `${topbarMin("漢字 · " + L3("Theo bài", "By lesson", "課ごと"), "/kanji")}
+    <div class="view">${rows || `<p class="center muted mt">${L3("Chưa có kanji.", "No kanji found.", "漢字がありません。")}</p>`}</div>`;
 }
 
 /* /kanji-lesson/:no — per-lesson kanji cards with vocab usage */
 function renderKanjiLesson(no) {
   const ws = BY_LESSON[no] || [];
   const items = lessonKanjiItems(ws);
-  const title = `${t("lesson")} ${no} · 漢字`;
-
-  const cards = items.map(({ char, n5, words }) => {
-    const onHtml = n5?.on?.length
-      ? `<div class="kl-read-row"><span class="kl-rl">音</span>${n5.on.map(r=>`<span class="kd-on">${r}</span>`).join("")}</div>` : "";
-    const kunHtml = n5?.kun?.length
-      ? `<div class="kl-read-row"><span class="kl-rl">訓</span>${n5.kun.map(r=>`<span class="kd-kun">${r}</span>`).join("")}</div>` : "";
-    const meaning = n5 ? `<div class="kl-meaning">${esc(n5.meanings.join(", "))}</div>` : "";
-    // De-duplicate words by id
+  const cards = items.map(({ char, info, words }) => {
+    const onHtml = info?.on?.length ? `<div class="kl-read-row"><span class="kl-rl">音</span>${info.on.map((r) => `<span class="kd-on">${r}</span>`).join("")}</div>` : "";
+    const kunHtml = info?.kun?.length ? `<div class="kl-read-row"><span class="kl-rl">訓</span>${info.kun.map((r) => `<span class="kd-kun">${r}</span>`).join("")}</div>` : "";
+    const meaning = info ? `<div class="kl-meaning">${esc(info.meanings.join(", "))}</div>` : "";
     const seen = new Set();
-    const uniq = words.filter(w => seen.has(w.id) ? false : seen.add(w.id));
-    const wordChips = uniq.map(w =>
-      `<button class="kl-word-chip" onclick="go('/word/${encodeURIComponent(w.id)}')">${rubyJp(w,"kl-ruby")}</button>`
-    ).join("");
-    const n5badge = n5 ? `<span class="kl-n5-badge">N5</span>` : "";
-    const detailBtn = n5 ? `<button class="kl-detail-btn" onclick="go('/kanji-detail/${encodeURIComponent(char)}')" title="Kanji detail">詳</button>` : "";
+    const uniq = words.filter((w) => seen.has(w.id) ? false : seen.add(w.id));
+    const wordChips = uniq.map((w) => `<button class="kl-word-chip" onclick="go('/word/${encodeURIComponent(w.id)}')">${rubyJp(w, "kl-ruby")}</button>`).join("");
     return `<div class="kl-card">
       <div class="kl-card-head">
         <span class="kl-char">${char}</span>
         <div class="kl-card-info">
-          ${n5badge}
-          ${onHtml}${kunHtml}
-          ${meaning}
+          <div class="kl-badges">${info?.n5 ? `<span class="kl-n5-badge">N5</span>` : ""}${kanjiDots(char)}${kanjiIsDue(char) ? `<span class="kl-due">↻</span>` : ""}</div>
+          ${onHtml}${kunHtml}${meaning}
         </div>
         <div class="kl-card-actions">
-          ${detailBtn}
-          <button class="kl-prac-btn" onclick="wrtStartSingle('${char}','/kanji-lesson/${no}')" title="Practice">✏</button>
+          ${info ? `<button class="kl-detail-btn" onclick="go('/kanji-detail/${encodeURIComponent(char)}')" aria-label="detail">詳</button>` : ""}
+          <button class="kl-prac-btn" onclick="wrtStartSingle('${char}','/kanji-lesson/${no}')" aria-label="practice">✏</button>
         </div>
       </div>
       <div class="kl-words">${wordChips}</div>
     </div>`;
   }).join("");
-
+  const learned = items.filter((i) => kanjiLearned(i.char)).length;
   const practiceAll = items.length
-    ? `<button class="btn-primary kl-all-btn" onclick="wrtStartLesson(${no},[${items.map(i=>`'${i.char}'`).join(",")}])">✏ Practice all ${items.length} kanji</button>`
-    : "";
-
-  document.getElementById("app").innerHTML = `
-    <div class="page-wrap">
-      ${topbarMin(title, "/kanji-lessons")}
-      <div class="page-body">
-        ${practiceAll}
-        <div class="kl-cards">${cards}</div>
-      </div>
-    </div>`;
-  bindBack("/kanji-lessons");
+    ? `<button class="btn btn-ink btn-block kl-all-btn" onclick="wrtStartLesson(${no},[${items.map((i) => `'${i.char}'`).join(",")}])">✏ ${L3(`Luyện cả ${items.length} kanji`, `Practice all ${items.length} kanji`, `${items.length}漢字をまとめて練習`)}</button>
+       <div class="kl-prog">${learned}/${items.length} ${L3("đã học", "learned", "習得")}</div>` : "";
+  app().innerHTML = `${topbarMin(`${t("lesson")} ${no} · 漢字`, "/kanji-lessons")}
+    <div class="view">${practiceAll}<div class="kl-cards">${cards}</div></div>`;
 }
 
 function renderWriteIntro() {
@@ -2131,8 +2202,8 @@ function renderWriteIntro() {
     if (!row) return;
     const lesson = row.dataset.lesson;
     const chosen = lesson === "all" ? pool : groups.get(Number(lesson)) || [];
-    WRT = { pool: shuffle([...chosen]), idx: 0, revealed: false };
-    renderWriteSession();
+    WRT = { pool: shuffle([...chosen]), idx: 0, revealed: false, back: "/write" };
+    go("/write-session");
   });
 }
 
@@ -2143,6 +2214,7 @@ function renderWriteSession() {
   const target = w.kanji || w.word;
   const pct = Math.round((WRT.idx / WRT.pool.length) * 100);
   const soUrl = strokeOrderUrl(target);
+  if (WRT.itemIdx !== WRT.idx) { WRT.itemIdx = WRT.idx; WRT.phase = soUrl ? "watch" : "free"; }
 
   // Render all states at once; reveal is toggled in-place (canvas preserved)
   app().innerHTML = `${topbarMin(t("writeTitle"), WRT.back || "/write")}
@@ -2153,6 +2225,8 @@ function renderWriteSession() {
       </div>
       <div class="q-area wrt-area">
 
+        ${soUrl ? `<div class="wrt-phases" id="wrtPhases">${["watch", "trace", "recall"].map((ph, i) => `<button data-phase="${ph}" class="${WRT.phase === ph ? "on" : ""}"><small>${i + 1}</small>${esc(phaseLabel(ph))}</button>`).join("")}</div>` : ""}
+
         <!-- Word hint above canvas — full word with furigana + meaning + sound -->
         <div class="wrt-hint-bar">
           <div class="wrt-hint-bar-word">
@@ -2162,7 +2236,7 @@ function renderWriteSession() {
           <button class="icon-btn" id="wrtSound" title="play">${ICON.sound}</button>
         </div>
 
-        <div class="wrt-canvas-wrap">
+        <div class="wrt-canvas-wrap${WRT.phase === "watch" ? " is-watch" : ""}">
           <!-- SVG guide underlay — rendered below canvas, pointer-events:none -->
           <div class="wrt-guide" id="wrtGuide"></div>
 
@@ -2180,9 +2254,13 @@ function renderWriteSession() {
         ${w.example && w.example.jp ? `<div class="wrt-reveal-ex">${esc(w.example.jp)}</div>` : ""}
 
         <!-- Clear button always visible; grade buttons appear after all strokes -->
-        <div class="wrt-actions" id="wrtActPre">
+        <div class="wrt-actions hidden" id="wrtActWatch">
+          <button class="btn btn-ink-outline btn-block" id="wrtReplay">↻ ${L3("Xem lại", "Replay", "もう一度")}</button>
+          <button class="btn btn-ink btn-block" id="wrtToTrace">${esc(phaseLabel("trace"))} →</button>
+        </div>
+        <div class="wrt-actions${WRT.phase === "watch" ? " hidden" : ""}" id="wrtActPre">
           <button class="btn btn-ink-outline btn-block" id="wrtClear">${esc(t("writeClear"))}</button>
-          ${!soUrl ? `<button class="btn btn-ink btn-block" id="wrtShow">${esc(t("writeShow"))}</button>` : ""}
+          <button class="btn btn-ink btn-block${soUrl ? " hidden" : ""}" id="wrtShow">${esc(t("writeShow"))}</button>
         </div>
 
         <!-- Grade buttons — shown after guide completes (or reveal for free-draw) -->
@@ -2198,9 +2276,10 @@ function renderWriteSession() {
   const wrtBack = WRT.back || "/write";
   bindBack(wrtBack);
   document.getElementById("closeX").onclick = () => {
+    wrtClearTimers();
     const c = document.getElementById("wrtCanvas");
     if (c?._wrtRO) { c._wrtRO.disconnect(); delete c._wrtRO; }
-    WRT = null; WRT_GUIDE = null; go(wrtBack);
+    WRT = null; WRT_GUIDE = null; goBack(wrtBack);
   };
   document.getElementById("wrtSound").onclick = () => playWord(w);
   document.getElementById("wrtClear").onclick = () => { wrtClearCanvas(); if (WRT_GUIDE) wrtRedrawCompleted(); };
@@ -2216,19 +2295,71 @@ function renderWriteSession() {
     };
   }
 
-  document.getElementById("wrtWrong").onclick = () => {
-    srsUpdate(w.id, false); save();
+  const grade = (ok) => {
+    if (!String(w.id).startsWith("__kanji__")) srsUpdate(w.id, ok);
+    const ch = target.match(/[\u4E00-\u9FFF]/)?.[0];
+    if (ch) kanjiRecord(ch, ok);
+    save(); wrtClearTimers();
     WRT.idx++; WRT.revealed = false; WRT_GUIDE = null; renderWriteSession();
   };
-  document.getElementById("wrtCorrect").onclick = () => {
-    srsUpdate(w.id, true); save();
-    WRT.idx++; WRT.revealed = false; WRT_GUIDE = null; renderWriteSession();
-  };
+  document.getElementById("wrtWrong").onclick = () => grade(false);
+  document.getElementById("wrtCorrect").onclick = () => grade(true);
+  document.querySelectorAll("#wrtPhases [data-phase]").forEach((b) => b.onclick = () => wrtSetPhase(b.dataset.phase));
+  document.getElementById("wrtReplay").onclick = () => wrtPlayWatch();
+  document.getElementById("wrtToTrace").onclick = () => wrtSetPhase("trace");
 
   WRT_GUIDE = null;
   wrtInitCanvas();
   // Load guide async after canvas is sized; wrtHandleStroke activates once WRT_GUIDE is set
   if (soUrl) wrtLoadGuide(soUrl);
+}
+
+/* ---- Writing phases: watch (animated stroke order) → trace (guide) → recall (no guide) ---- */
+function phaseLabel(p) {
+  const L = { watch: ["Xem", "Watch", "見る"], trace: ["Tô theo", "Trace", "なぞる"], recall: ["Nhớ lại", "Recall", "思い出す"] }[p];
+  return LANG === "ja" ? L[2] : LANG === "en" ? L[1] : L[0];
+}
+function wrtClearTimers() { if (WRT_GUIDE?.timers) { WRT_GUIDE.timers.forEach(clearTimeout); WRT_GUIDE.timers = []; } }
+function wrtStyleStroke(el, stroke, width, op) {
+  el.setAttribute("fill", "none"); el.setAttribute("stroke-linecap", "round"); el.setAttribute("stroke-linejoin", "round");
+  el.setAttribute("stroke", stroke); el.setAttribute("stroke-width", width); el.setAttribute("stroke-opacity", op);
+}
+function wrtPlayWatch() {
+  if (!WRT_GUIDE) return;
+  wrtClearTimers();
+  const g = WRT_GUIDE, css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue("--canvas-ink").trim() || "#211e19";
+  const accent = css.getPropertyValue("--indigo").trim() || "#35426d";
+  const eink = document.documentElement.getAttribute("data-theme") === "eink";
+  const STEP = eink ? 800 : 700;
+  g.strokes.forEach(({ liveEl }) => { if (liveEl) { liveEl.classList.remove("wrt-anim"); wrtStyleStroke(liveEl, ink, 3, "0"); } });
+  const counter = document.getElementById("wrtStrokeCounter");
+  const settle = (i) => { const el = g.strokes[i]?.liveEl; if (el) { el.classList.remove("wrt-anim"); wrtStyleStroke(el, ink, eink ? 4 : 3, eink ? "0.6" : "0.45"); } };
+  g.strokes.forEach(({ liveEl }, i) => {
+    g.timers.push(setTimeout(() => {
+      if (i > 0) settle(i - 1);
+      if (!liveEl) return;
+      wrtStyleStroke(liveEl, accent, eink ? 6 : 5, "0.9");
+      if (!eink) {
+        liveEl.style.setProperty("--stroke-len", `${(liveEl.getTotalLength ? liveEl.getTotalLength() : 400).toFixed(0)}px`);
+        void liveEl.getBoundingClientRect();
+        liveEl.classList.add("wrt-anim");
+      }
+      if (counter) counter.textContent = `${i + 1} / ${g.strokes.length}`;
+    }, i * STEP));
+  });
+  g.timers.push(setTimeout(() => { settle(g.strokes.length - 1); if (counter) counter.textContent = "✓"; }, g.strokes.length * STEP));
+}
+function wrtSetPhase(p) {
+  if (!WRT) return;
+  WRT.phase = p;
+  if (WRT_GUIDE) { wrtClearTimers(); WRT_GUIDE.cur = 0; WRT_GUIDE.completedPts = []; WRT_GUIDE.miss = 0; WRT_GUIDE.hint = false; }
+  wrtClearCanvas();
+  document.querySelectorAll("#wrtPhases [data-phase]").forEach((b) => b.classList.toggle("on", b.dataset.phase === p));
+  document.querySelector(".wrt-canvas-wrap")?.classList.toggle("is-watch", p === "watch");
+  const show = (id, v) => document.getElementById(id)?.classList.toggle("hidden", !v);
+  show("wrtActWatch", p === "watch"); show("wrtActPre", p !== "watch"); show("wrtActPost", false);
+  if (p === "watch") wrtPlayWatch(); else wrtUpdateGuide();
 }
 
 // Draw the reference kanji faintly under existing strokes via compositing
@@ -2358,11 +2489,19 @@ async function wrtLoadGuide(url) {
       })),
       cur: 0,
       completedPts: [],
+      timers: [], miss: 0, hint: false,
     };
-    wrtUpdateGuide();
+    wrtSetPhase(WRT?.phase && WRT.phase !== "free" ? WRT.phase : "trace");
   } catch {
-    // No guide — free draw mode (no comparison)
+    // No guide (offline / not in KanjiVG) — free draw with self-grading
     WRT_GUIDE = null;
+    if (WRT) WRT.phase = "free";
+    document.getElementById("wrtPhases")?.classList.add("hidden");
+    document.getElementById("wrtShow")?.classList.remove("hidden");
+    document.getElementById("wrtActPre")?.classList.remove("hidden");
+    document.getElementById("wrtActWatch")?.classList.add("hidden");
+    document.querySelector(".wrt-canvas-wrap")?.classList.remove("is-watch");
+    const b = document.getElementById("wrtStrokeBadge"); if (b) b.classList.add("hidden");
   }
 }
 
@@ -2386,6 +2525,10 @@ function wrtUpdateGuide() {
     liveEl.removeAttribute("display");
     liveEl.classList.remove("wrt-anim");
 
+    if (WRT?.phase === "recall" && i >= WRT_GUIDE.cur && !(i === WRT_GUIDE.cur && WRT_GUIDE.hint)) {
+      liveEl.setAttribute("stroke-opacity", "0");
+      return;
+    }
     if (i < WRT_GUIDE.cur) {
       liveEl.setAttribute("stroke", ink);
       liveEl.setAttribute("stroke-width", eink ? "4" : "3");
@@ -2417,7 +2560,7 @@ function wrtUpdateGuide() {
 }
 
 function wrtHandleStroke(userPts) {
-  if (!WRT_GUIDE || WRT_GUIDE.cur >= WRT_GUIDE.strokes.length) return;
+  if (!WRT_GUIDE || WRT_GUIDE.cur >= WRT_GUIDE.strokes.length || WRT?.phase === "watch") return;
   const ref = WRT_GUIDE.strokes[WRT_GUIDE.cur].refPts;
   // Compare both directions (some strokes can be drawn in reverse)
   const score = Math.max(
@@ -2429,10 +2572,14 @@ function wrtHandleStroke(userPts) {
   if (score >= THRESHOLD) {
     // Correct — accept stroke, advance
     WRT_GUIDE.completedPts.push(userPts);
-    WRT_GUIDE.cur++;
+    WRT_GUIDE.cur++; WRT_GUIDE.miss = 0; WRT_GUIDE.hint = false;
     wrtFlashFeedback(true);
     wrtUpdateGuide();
-    if (WRT_GUIDE.cur >= WRT_GUIDE.strokes.length) {
+    if (WRT_GUIDE.cur >= WRT_GUIDE.strokes.length && WRT.phase === "trace") {
+      // Traced it — now the same kanji from memory
+      const idx = WRT.idx;
+      setTimeout(() => { if (WRT && WRT.idx === idx && WRT.phase === "trace") wrtSetPhase("recall"); }, 700);
+    } else if (WRT_GUIDE.cur >= WRT_GUIDE.strokes.length) {
       // All strokes complete — reveal grade buttons
       setTimeout(() => {
         const post = document.getElementById("wrtActPost");
@@ -2444,6 +2591,8 @@ function wrtHandleStroke(userPts) {
   } else {
     // Wrong — erase this stroke attempt, keep completed strokes
     wrtFlashFeedback(false);
+    WRT_GUIDE.miss = (WRT_GUIDE.miss || 0) + 1;
+    if (WRT.phase === "recall" && WRT_GUIDE.miss >= 2 && !WRT_GUIDE.hint) { WRT_GUIDE.hint = true; WRT.hinted = true; wrtUpdateGuide(); }
     setTimeout(() => {
       wrtClearCanvas();
       wrtRedrawCompleted();
@@ -2489,7 +2638,7 @@ function wrtInitCanvas() {
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w; canvas.height = h;
       wrtClearCanvas();
-      if (WRT_GUIDE) { wrtRedrawCompleted(); wrtUpdateGuide(); }
+      if (WRT_GUIDE && WRT?.phase !== "watch") { wrtRedrawCompleted(); wrtUpdateGuide(); }
     }
   };
 
@@ -2648,6 +2797,8 @@ function sessTop() {
   const hearts = S.settings.strict ? `<span class="hearts">${Array.from({ length: 5 }, (_, i) => `<span class="${i < SESS.hearts ? "" : "lost"}">${ICON.heart}</span>`).join("")}</span>` : "";
   return `<div class="sess-top"><button class="icon-btn" id="closeX" aria-label="close">${ICON.close}</button><div class="progress"><span style="width:${pct}%"></span></div>${hearts}</div>`;
 }
+function quizBackRoute() { return SESS.opts.type === "practice" ? "/lessons" : SESS.opts.type === "tag" ? "/tag/" + encodeURIComponent(SESS.opts.tag) : "/lesson/" + SESS.opts.lesson; }
+function quizTitle() { return SESS.opts.type === "practice" ? t("practice") : SESS.opts.type === "tag" ? SESS.opts.tag : `${t("lesson")} ${SESS.opts.lesson}`; }
 function renderQuestion() {
   if (SESS.idx >= SESS.queue.length) return renderResult();
   const q = SESS.queue[SESS.idx], w = q.w;
@@ -2672,10 +2823,8 @@ function renderQuestion() {
         <div class="fc-hint">${t("tap")}</div>
       </div></div>`;
   }
-  app().innerHTML = `${topbarMin("")}<div class="session">${sessTop()}<div class="q-area" id="qArea">${body}</div><div id="fbSlot"></div></div>`;
-  const quizBack = () => SESS.opts.type === "practice" ? "/" : SESS.opts.type === "tag" ? "/tag/" + encodeURIComponent(SESS.opts.tag) : "/lesson/" + SESS.opts.lesson;
-  document.getElementById("backBtn").onclick = () => go(quizBack());
-  document.getElementById("closeX").onclick = () => go(quizBack());
+  app().innerHTML = `${topbarMin(quizTitle(), quizBackRoute())}<div class="session">${sessTop()}<div class="q-area" id="qArea">${body}</div><div id="fbSlot"></div></div>`;
+  document.getElementById("closeX").onclick = () => goBack(quizBackRoute());
   const sp = document.getElementById("sp"); if (sp) sp.onclick = () => playWord(w);
   if (q.type === "listen") playWord(w); // in-gesture (triggered by Continue/choice)
 
@@ -2752,7 +2901,7 @@ function renderResult() {
       <button class="btn btn-ink btn-block btn-lg" id="homeBtn">${t("backHome")}</button>
       <button class="btn btn-block mt" id="retryBtn">${t("retry")}</button>
     </div>`;
-  document.getElementById("backBtn").onclick = () => go("/");
+  document.getElementById("backBtn")?.addEventListener("click", () => go("/"));
   document.getElementById("homeBtn").onclick = () => go("/");
   document.getElementById("retryBtn").onclick = () => startQuiz(SESS.opts);
 }

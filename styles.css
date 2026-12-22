@@ -1119,3 +1119,99 @@ html[data-theme="pencil"] { --canvas-bg: #f5f0e8; --canvas-ink: #1a1710; --canva
   padding: .75rem 1.6rem; font-size: .95rem; cursor: pointer; font-weight: 600;
 }
 .kd-actions .btn-primary:hover { opacity: .88; }
+
+/* ============================================================
+   HUB "UP NEXT"
+   ============================================================ */
+.next-card {
+  display: flex; align-items: center; gap: .85rem; width: 100%;
+  padding: .95rem 1rem; margin-bottom: .5rem; text-align: left; cursor: pointer;
+  background: var(--indigo); color: #fff; border: 1.5px solid var(--indigo); border-radius: 16px;
+}
+.next-card:active { opacity: .88; }
+.next-ico { font-family: var(--mincho); font-size: 1.9rem; line-height: 1; }
+.next-txt { flex: 1; display: flex; flex-direction: column; gap: .1rem; }
+.next-txt b { font-size: 1.05rem; }
+.next-txt small { font-size: .74rem; opacity: .8; }
+.next-card .area-arrow { color: #fff; opacity: .8; }
+.next-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
+.next-chip {
+  display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .8rem; cursor: pointer;
+  background: var(--card); border: 1px solid var(--line); border-radius: 999px; font-size: .82rem; color: var(--ink);
+}
+.next-chip span { font-family: var(--mincho); color: var(--indigo); font-weight: 700; }
+
+/* ============================================================
+   WRITING PHASES  (watch → trace → recall)
+   ============================================================ */
+.wrt-phases { display: flex; gap: .35rem; }
+.wrt-phases button {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: .35rem;
+  padding: .45rem .3rem; font-size: .8rem; font-weight: 600; cursor: pointer;
+  background: var(--card); border: 1.5px solid var(--line); border-radius: 10px; color: var(--gray);
+}
+.wrt-phases button small {
+  width: 1.15rem; height: 1.15rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: .65rem; border: 1px solid currentColor;
+}
+.wrt-phases button.on { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+.wrt-canvas-wrap.is-watch .wrt-canvas { pointer-events: none; }
+
+/* kanji progress */
+.k-dots { display: inline-flex; gap: 3px; vertical-align: middle; }
+.k-dots i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--gray); background: transparent; }
+.k-dots i.on { background: var(--indigo); border-color: var(--indigo); }
+.kl-badges { display: flex; align-items: center; gap: .4rem; }
+.kl-due { font-size: .8rem; color: var(--vermilion); font-weight: 700; }
+.kl-prog { text-align: center; font-size: .78rem; color: var(--gray); margin: -.3rem 0 .9rem; }
+.kll-bar { display: block; height: 4px; width: 80px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: .2rem; }
+.kll-bar i { display: block; height: 100%; background: var(--indigo); }
+.kll-prev.ok { color: var(--indigo); opacity: 1; }
+
+/* lesson intro kanji strip: collapsible */
+details.il-kanji-wrap > summary.il-sum { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .4rem; text-align: left; }
+details.il-kanji-wrap > summary.il-sum::-webkit-details-marker { display: none; }
+details.il-kanji-wrap > summary.il-sum::before { content: "›"; display: inline-block; transition: transform .15s; }
+details.il-kanji-wrap[open] > summary.il-sum::before { transform: rotate(90deg); }
+
+/* review scope pills reuse .tf-row */
+.rv-scope { justify-content: center; margin-bottom: .4rem; }
+
+/* hub lesson entry icon is now a kanji, not an emoji */
+.kh-le-icon { font-family: var(--mincho); font-weight: 700; color: var(--indigo); width: 1.8rem; text-align: center; }
+
+/* ============================================================
+   CONSISTENT CARD LANGUAGE — one radius / border / press state
+   ============================================================ */
+.kh-group-card, .kg-tile, .kl-card, .kll-row, .il-kanji-chip, .wrt-lesson-row, .kh-lesson-entry, .next-chip { border-radius: 14px; }
+.kh-group-card:active, .kg-tile:active, .kll-row:active, .il-kanji-chip:active, .kl-word-chip:active { transform: scale(.985); }
+
+/* ============================================================
+   COARSE POINTER (touch / stylus / Boox): 44px targets
+   ============================================================ */
+@media (pointer: coarse) {
+  .tf-all, .tf-pill, .kl-prac-btn, .kl-detail-btn, .wrt-phases button, .next-chip, .kl-word-chip { min-height: 44px; }
+  .kl-prac-btn, .kl-detail-btn { min-width: 44px; }
+  .il-kanji-chip { min-width: 64px; min-height: 64px; }
+}
+
+/* ============================================================
+   E-INK: no tints, no transitions — borders + solid fills only
+   ============================================================ */
+html[data-theme="eink"] .tf-all, html[data-theme="eink"] .tf-pill,
+html[data-theme="eink"] .wrt-phases button, html[data-theme="eink"] .next-chip,
+html[data-theme="eink"] .kl-word-chip, html[data-theme="eink"] .il-kanji-chip,
+html[data-theme="eink"] .kl-detail-btn { border: 2px solid #000; color: #000; background: #fff; }
+html[data-theme="eink"] .tf-all.tf-active, html[data-theme="eink"] .tf-pill.tf-active,
+html[data-theme="eink"] .wrt-phases button.on, html[data-theme="eink"] .next-card,
+html[data-theme="eink"] .kl-prac-btn, html[data-theme="eink"] .kl-all-btn { background: #000; color: #fff; border-color: #000; }
+html[data-theme="eink"] .tf-cnt { background: transparent; border: 1px solid currentColor; }
+html[data-theme="eink"] .kd-on, html[data-theme="eink"] .kd-kun, html[data-theme="eink"] .kl-n5-badge,
+html[data-theme="eink"] .kh-group-count { background: transparent; border: 1.5px solid #000; color: #000; }
+html[data-theme="eink"] .kd-kun { border-style: dashed; }
+html[data-theme="eink"] .kh-lesson-entry, html[data-theme="eink"] .kh-group-card:hover, html[data-theme="eink"] .kg-tile:hover,
+html[data-theme="eink"] .kll-row:hover, html[data-theme="eink"] .il-kanji-chip:hover { background: #fff; }
+html[data-theme="eink"] .k-dots i { border-color: #000; } html[data-theme="eink"] .k-dots i.on { background: #000; }
+html[data-theme="eink"] .kll-bar { background: #fff; border: 1px solid #000; } html[data-theme="eink"] .kll-bar i { background: #000; }
+html[data-theme="eink"] .kl-due { color: #000; text-decoration: underline; }
+html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }

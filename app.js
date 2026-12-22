@@ -714,6 +714,8 @@ function route() {
   if (h === "/write") return renderWriteIntro();
   if (h === "/write-session") return WRT ? renderWriteSession() : renderWriteIntro();
   if (h === "/kanji") return renderKanjiHub();
+  if (h === "/kanji-lessons") return renderKanjiLessons();
+  if ((m = h.match(/^\/kanji-lesson\/(-?\d+)$/))) return renderKanjiLesson(parseInt(m[1], 10));
   if ((m = h.match(/^\/kanji-group\/(.+)$/))) return renderKanjiGroup(decodeURIComponent(m[1]));
   if ((m = h.match(/^\/kanji-detail\/(.+)$/))) return renderKanjiDetail(decodeURIComponent(m[1]));
   if (h === "/journal") return renderJournal();
@@ -1572,9 +1574,7 @@ function renderIntro(no) {
       if (ch >= "\u4e00" && ch <= "\u9fff" && !seen.has(ch)) {
         seen.add(ch);
         const info = n5Map.get(ch);
-        const link = info
-          ? `/kanji-detail/${encodeURIComponent(ch)}`
-          : `/word/${encodeURIComponent(w.id)}`;
+        const link = `/kanji-lesson/${no}`;
         const kun = info?.kun?.[0]?.replace(/\..*/,"") || "";
         kanjiItems.push({ ch, info, link, kun });
       }
@@ -1754,8 +1754,17 @@ function renderKanjiHub() {
 
   document.getElementById("app").innerHTML = `
     <div class="page-wrap">
-      ${topbarMin("漢字 N5", "/")}
+      ${topbarMin("漢字", "/")}
       <div class="page-body">
+        <button class="kh-lesson-entry" onclick="go('/kanji-lessons')">
+          <span class="kh-le-icon">📚</span>
+          <div class="kh-le-text">
+            <div class="kh-le-title">By Lesson</div>
+            <div class="kh-le-sub">Kanji grouped by Minna no Nihongo lesson</div>
+          </div>
+          <span class="kh-le-arr">›</span>
+        </button>
+        <div class="kh-divider">N5 Reference</div>
         <p class="kh-intro">${data.length} kanji · JLPT N5</p>
         <div class="kh-grid">${rows}</div>
         <div class="kh-write-link">
@@ -1876,15 +1885,126 @@ function renderKanjiDetail(char) {
   });
 }
 
+/* Helper — build a pseudo vocab entry for a bare kanji character */
+function kanjiPseudo(char) {
+  const info = (window.N5_KANJI_DATA || []).find(k => k.char === char);
+  return {
+    id: `__kanji__${char}`,
+    word: char, kanji: char,
+    reading: info ? (info.kun[0]?.replace(/\..*/,"") || info.on[0] || "") : "",
+    meaning_en: info ? info.meanings[0] : char,
+  };
+}
+
 /* Called from kanji detail "Practice writing" — starts write session for one char */
-function wrtStartSingle(char) {
-  const data = window.N5_KANJI_DATA || [];
-  const k = data.find(x => x.char === char);
-  if (!k) return;
-  const pseudo = { id: `__kanji__${char}`, word: char, kanji: char, reading: k.kun[0] || k.on[0] || "", meaning_en: k.meanings[0] || "" };
-  WRT = { pool: [pseudo], idx: 0, revealed: false };
+function wrtStartSingle(char, back) {
+  const pseudo = kanjiPseudo(char);
+  WRT = { pool: [pseudo], idx: 0, revealed: false, back: back || "/kanji" };
   history.pushState(null, "", "#/write-session");
   renderWriteSession();
+}
+
+/* Start write session for all kanji in a lesson */
+function wrtStartLesson(no, chars) {
+  const pool = chars.map(c => kanjiPseudo(c));
+  WRT = { pool: shuffle([...pool]), idx: 0, revealed: false, back: `/kanji-lesson/${no}` };
+  history.pushState(null, "", "#/write-session");
+  renderWriteSession();
+}
+
+/* ============================================================ KANJI-BY-LESSON */
+
+/* Extract unique kanji from a word list; returns [{char, words:[{id,display,reading}]}] */
+function lessonKanjiItems(ws) {
+  const n5Map = new Map((window.N5_KANJI_DATA || []).map(k => [k.char, k]));
+  const map = new Map(); // char → {char, n5, words[]}
+  for (const w of ws) {
+    for (const ch of (w.kanji || w.word || "")) {
+      if (ch < "\u4e00" || ch > "\u9fff") continue;
+      if (!map.has(ch)) map.set(ch, { char: ch, n5: n5Map.get(ch) || null, words: [] });
+      map.get(ch).words.push(w);
+    }
+  }
+  return [...map.values()];
+}
+
+/* /kanji-lessons — overview: all lessons with their kanji count */
+function renderKanjiLessons() {
+  const lessons = Object.keys(BY_LESSON).map(Number).filter(n => n > 0).sort((a,b) => a-b);
+  const rows = lessons.map(no => {
+    const ws = BY_LESSON[no] || [];
+    const items = lessonKanjiItems(ws);
+    if (!items.length) return "";
+    const preview = items.slice(0, 8).map(it => `<span class="kll-prev">${it.char}</span>`).join("");
+    return `<button class="kll-row" onclick="go('/kanji-lesson/${no}')">
+      <div class="kll-left">
+        <span class="kll-no">${t("lesson")} ${no}</span>
+        <span class="kll-count">${items.length}漢字</span>
+      </div>
+      <div class="kll-preview">${preview}</div>
+    </button>`;
+  }).filter(Boolean).join("");
+
+  document.getElementById("app").innerHTML = `
+    <div class="page-wrap">
+      ${topbarMin("漢字 by Lesson", "/kanji")}
+      <div class="page-body">
+        ${rows || `<p class="center muted mt">No kanji found.</p>`}
+      </div>
+    </div>`;
+  bindBack("/kanji");
+}
+
+/* /kanji-lesson/:no — per-lesson kanji cards with vocab usage */
+function renderKanjiLesson(no) {
+  const ws = BY_LESSON[no] || [];
+  const items = lessonKanjiItems(ws);
+  const title = `${t("lesson")} ${no} · 漢字`;
+
+  const cards = items.map(({ char, n5, words }) => {
+    const onHtml = n5?.on?.length
+      ? `<div class="kl-read-row"><span class="kl-rl">音</span>${n5.on.map(r=>`<span class="kd-on">${r}</span>`).join("")}</div>` : "";
+    const kunHtml = n5?.kun?.length
+      ? `<div class="kl-read-row"><span class="kl-rl">訓</span>${n5.kun.map(r=>`<span class="kd-kun">${r}</span>`).join("")}</div>` : "";
+    const meaning = n5 ? `<div class="kl-meaning">${esc(n5.meanings.join(", "))}</div>` : "";
+    // De-duplicate words by id
+    const seen = new Set();
+    const uniq = words.filter(w => seen.has(w.id) ? false : seen.add(w.id));
+    const wordChips = uniq.map(w =>
+      `<button class="kl-word-chip" onclick="go('/word/${encodeURIComponent(w.id)}')">${rubyJp(w,"kl-ruby")}</button>`
+    ).join("");
+    const n5badge = n5 ? `<span class="kl-n5-badge">N5</span>` : "";
+    const detailBtn = n5 ? `<button class="kl-detail-btn" onclick="go('/kanji-detail/${encodeURIComponent(char)}')" title="Kanji detail">詳</button>` : "";
+    return `<div class="kl-card">
+      <div class="kl-card-head">
+        <span class="kl-char">${char}</span>
+        <div class="kl-card-info">
+          ${n5badge}
+          ${onHtml}${kunHtml}
+          ${meaning}
+        </div>
+        <div class="kl-card-actions">
+          ${detailBtn}
+          <button class="kl-prac-btn" onclick="wrtStartSingle('${char}','/kanji-lesson/${no}')" title="Practice">✏</button>
+        </div>
+      </div>
+      <div class="kl-words">${wordChips}</div>
+    </div>`;
+  }).join("");
+
+  const practiceAll = items.length
+    ? `<button class="btn-primary kl-all-btn" onclick="wrtStartLesson(${no},[${items.map(i=>`'${i.char}'`).join(",")}])">✏ Practice all ${items.length} kanji</button>`
+    : "";
+
+  document.getElementById("app").innerHTML = `
+    <div class="page-wrap">
+      ${topbarMin(title, "/kanji-lessons")}
+      <div class="page-body">
+        ${practiceAll}
+        <div class="kl-cards">${cards}</div>
+      </div>
+    </div>`;
+  bindBack("/kanji-lessons");
 }
 
 function renderWriteIntro() {
@@ -1965,7 +2085,7 @@ function renderWriteSession() {
   const soUrl = strokeOrderUrl(target);
 
   // Render all states at once; reveal is toggled in-place (canvas preserved)
-  app().innerHTML = `${topbarMin(t("writeTitle"), "/write")}
+  app().innerHTML = `${topbarMin(t("writeTitle"), WRT.back || "/write")}
     <div class="session">
       <div class="sess-top">
         <button class="close-x icon-btn" id="closeX">${ICON.close}</button>
@@ -2015,11 +2135,12 @@ function renderWriteSession() {
       </div>
     </div>`;
 
-  bindBack("/write");
+  const wrtBack = WRT.back || "/write";
+  bindBack(wrtBack);
   document.getElementById("closeX").onclick = () => {
     const c = document.getElementById("wrtCanvas");
     if (c?._wrtRO) { c._wrtRO.disconnect(); delete c._wrtRO; }
-    WRT = null; WRT_GUIDE = null; go("/write");
+    WRT = null; WRT_GUIDE = null; go(wrtBack);
   };
   document.getElementById("wrtSound").onclick = () => playWord(w);
   document.getElementById("wrtClear").onclick = () => { wrtClearCanvas(); if (WRT_GUIDE) wrtRedrawCompleted(); };

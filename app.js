@@ -3198,10 +3198,20 @@ async function boot() {
   const delRequest = !incoming && window.LifeOSLink && window.LifeOSLink.parseTomoniDeleteHash(location.hash);
   if (incoming || delRequest) {
     history.replaceState(null, "", location.pathname + location.search);
+    const req = incoming || delRequest;
+    const nonce = req._n; delete req._n;
+    const ack = { app: "tomoni", type: "ack", op: incoming ? "add" : "del", n: nonce, word: req.word, ok: true };
     try {
-      if (incoming) await addVocabFromLink(incoming);
-      else await deleteVocabFromLink(delRequest);
-    } catch (e) { toast("Failed: " + (e.message || e)); route(); }
+      if (incoming) { const r = await addVocabFromLink(incoming); ack.ok = !!r; ack.dup = !!(r && r.dup); }
+      else ack.removed = await deleteVocabFromLink(delRequest);
+    } catch (e) { ack.ok = false; ack.error = String(e.message || e); toast("Failed: " + (e.message || e)); route(); }
+    // When loaded in lumina's hidden iframe, confirm the result back to it.
+    try {
+      if (window.parent && window.parent !== window) {
+        let target = "*"; try { if (document.referrer) target = new URL(document.referrer).origin; } catch {}
+        window.parent.postMessage(ack, target);
+      }
+    } catch {}
   } else {
     route();
   }
@@ -3222,7 +3232,7 @@ async function switchSet(id) { SETSREG.active = id; saveSetsReg(); await loadVoc
 // a dedicated "From Lumina" set. If the word is already there, its details and
 // back-link are refreshed in place instead of adding a duplicate.
 async function addVocabFromLink(entry) {
-  if (!entry || !entry.word) return;
+  if (!entry || !entry.word) return null;
   const SET_NAME = "From Lumina";
   const meta = SETSREG.custom.find((s) => s.name === SET_NAME);
   const sameWord = (w) => w.word === entry.word && (w.kanji || "") === (entry.kanji || "");
@@ -3262,12 +3272,13 @@ async function addVocabFromLink(entry) {
   if (srcUri) historyAddVideo(srcUri);
   toast((dup ? "Already saved: " : "Saved: ") + entry.word);
   go("/word/" + encodeURIComponent(wordId));
+  return { dup, wordId };
 }
 
 // Remove a word handed off from lumina (#del=...). Searches all custom sets
 // and removes every entry matching word+kanji so there are no orphaned copies.
 async function deleteVocabFromLink(req) {
-  if (!req || !req.word) return;
+  if (!req || !req.word) return 0;
   const sameWord = (w) => w.word === req.word && (w.kanji || "") === (req.kanji || "");
   let removed = 0;
   for (const meta of SETSREG.custom) {
@@ -3288,5 +3299,6 @@ async function deleteVocabFromLink(req) {
     toast("Removed: " + req.word);
   }
   go("/");
+  return removed;
 }
 boot();

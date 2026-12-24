@@ -1479,18 +1479,18 @@ function reviewScopeHtml() {
   const sc = S.settings.reviewScope;
   return `<div class="tf-row rv-scope"><button class="tf-all ${!sc ? "tf-active" : ""}" data-scope="all">${L3("Tất cả", "All", "全部")}</button>${nos.map((n) => `<button class="tf-pill ${sc && sc.includes(n) ? "tf-active" : ""}" data-scope="${n}">L${n}</button>`).join("")}</div>`;
 }
-function bindReviewScope() {
+function toggleReviewScope(v) {
   const nos = LESSONS.filter((n) => n >= 1);
-  app().querySelectorAll("[data-scope]").forEach((b) => b.onclick = () => {
-    const v = b.dataset.scope;
-    if (v === "all") S.settings.reviewScope = null;
-    else {
-      const cur = new Set(S.settings.reviewScope || []); const n = Number(v);
-      cur.has(n) ? cur.delete(n) : cur.add(n);
-      S.settings.reviewScope = cur.size === nos.length || cur.size === 0 ? null : [...cur].sort((a, b) => a - b);
-    }
-    save(); REVIEW = null; renderReview();
-  });
+  if (v === "all") S.settings.reviewScope = null;
+  else {
+    const cur = new Set(S.settings.reviewScope || []); const n = Number(v);
+    cur.has(n) ? cur.delete(n) : cur.add(n);
+    S.settings.reviewScope = cur.size === nos.length || cur.size === 0 ? null : [...cur].sort((a, b) => a - b);
+  }
+  save(); REVIEW = null;
+}
+function bindReviewScope() {
+  app().querySelectorAll("[data-scope]").forEach((b) => b.onclick = () => { toggleReviewScope(b.dataset.scope); renderReview(); });
 }
 function renderReview() {
   // Fresh queue on entry (or after a finished run).
@@ -1524,6 +1524,7 @@ function renderReview() {
       </div>
     </div>`;
   bindBack("/");
+  bindReviewScope();
   const root = document.getElementById("rvRoot");
   const sp = root.querySelector("[data-sound]"); if (sp) sp.onclick = (e) => { e.stopPropagation(); playWord(w); };
   const flip = () => { if (REVIEW.flipped) return; REVIEW.flipped = true; revealFlipCard(root); playWord(w); };

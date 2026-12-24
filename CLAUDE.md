@@ -92,3 +92,4 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 
 ## Linking verbs across sets
 - `wordKey` = `lemmaOf(w)` kana|kanji: Minna's `あけます/開けます` and Lumina's `開ける` (reading あける) share one key, so they share a review schedule, show "Also in" links and each other's video sources (`allSources`).
+- Search (`#/search`, `/` key): `searchWords(q)` over every set. Matches kana/kanji/romaji, conjugated forms (from `forms`), and the meaning (tone-insensitive only when typed without tones). Outside lookup links (Mazii/Jisho) open only on click.

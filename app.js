@@ -854,6 +854,7 @@ const THEME_ICON = { paper: "☀", dark: "●", eink: "◻", pencil: "✏" };
 function sideNavItems() {
   return [
     ["home", "/", ICON.home, L3("Trang chủ", "Home", "ホーム")],
+    ["search", "/search", "⌕", L3("Tìm từ", "Search", "検索")],
     ["review", "/review", "復", t("dashReview")],
     ["learned", "/learned", "済", L3("Từ đã học", "Learned", "学習済み")],
     ["books", "/books", "語", L3("Sách & từ vựng", "Books & vocab", "教材・語彙")],
@@ -865,7 +866,7 @@ function sideNavItems() {
 }
 function sideNavActive(h) {
   if (h === "/" || h === "") return "home";
-  if (/^\/(review|numbers|journal|settings|learned)/.test(h)) return h.split("/")[1];
+  if (/^\/(review|numbers|journal|settings|learned|search)/.test(h)) return h.split("/")[1];
   if (/^\/(kanji|write)/.test(h)) return "kanji";
   return "books";
 }
@@ -906,6 +907,7 @@ function route() {
   if (h === "/settings") return renderSettings();
   if (h === "/review") return renderReview();
   if (h === "/learned") return renderLearned();
+  if (h === "/search") return renderSearch();
   if (h === "/write") return renderWriteIntro();
   if (h === "/write-session") return WRT ? renderWriteSession() : renderWriteIntro();
   if (h === "/kanji") return renderKanjiHub();
@@ -1021,6 +1023,7 @@ function renderHub() {
   app().innerHTML = `${hubHeader()}
     <div class="view hub">
       ${hero}
+      <button class="sr-open" onclick="go('/search')">⌕ <span>${L3("Tìm từ đã có…", "Search your words…", "単語を検索…")}</span></button>
       <div class="hub-mobile-only">${nextHtml}</div>
       <div class="goal">
         <div class="ring" style="--p:${pct}"><span class="ring-dot"></span></div>
@@ -1645,6 +1648,134 @@ function renderReview() {
     if (REVIEW.i >= REVIEW.queue.length) { registerStudyDay(); renderReviewDone(); } else renderReview();
   });
 }
+/* ------------------------------------------------------- SEARCH (my words, all sets) */
+const SEARCH = { q: "" };
+const toHira = (x) => x.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const jpNorm = (x) => toHira(String(x || "").normalize("NFKC").toLowerCase()).replace(/[\s～〜~。、？！?!・\/]/g, "");
+const viNorm = (x) => String(x || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+const noTone = (x) => viNorm(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+const ROMA = (() => {
+  const m = {}, rows = "あいうえお:a i u e o,かきくけこ:ka ki ku ke ko,がぎぐげご:ga gi gu ge go,さしすせそ:sa shi su se so,ざじずぜぞ:za ji zu ze zo,たちつてと:ta chi tsu te to,だぢづでど:da ji zu de do,なにぬねの:na ni nu ne no,はひふへほ:ha hi fu he ho,ばびぶべぼ:ba bi bu be bo,ぱぴぷぺぽ:pa pi pu pe po,まみむめも:ma mi mu me mo,やゆよ:ya yu yo,らりるれろ:ra ri ru re ro,わをん:wa o n,ぁぃぅぇぉ:a i u e o";
+  for (const r of rows.split(",")) { const [k, v] = r.split(":"), vs = v.split(" "); [...k].forEach((c, i) => m[c] = vs[i]); }
+  return m;
+})();
+function kanaRomaji(x) {
+  const t = jpNorm(x); let out = "", dbl = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i], y = { ゃ: "a", ゅ: "u", ょ: "o" }[t[i + 1]];
+    if (c === "っ") { dbl = true; continue; }
+    if (c === "ー") continue;
+    let r = ROMA[c] != null ? ROMA[c] : c;
+    if (y && r.length > 1 && r.endsWith("i")) { r = r.slice(0, -1) + (/^(sh|ch|j)/.test(r) ? "" : "y") + y; i++; }
+    if (dbl) { out += r[0]; dbl = false; }
+    out += r;
+  }
+  return out;
+}
+// "toukyou", "tokyo" and "Tōkyō" should all meet: fold long vowels and common spellings.
+const romaFold = (x) => x.normalize("NFD").replace(/[\u0300-\u036f\s'-]/g, "").toLowerCase()
+  .replace(/si/g, "shi").replace(/tu/g, "tsu").replace(/(?<![sc])hu/g, "fu").replace(/ou|oo/g, "o").replace(/uu/g, "u").replace(/ii/g, "i").replace(/aa/g, "a").replace(/ee/g, "e");
+// Every way a word can be typed: [text, form label]. "" = the word itself.
+const FORM_CACHE = new WeakMap();
+function searchForms(w) {
+  let out = FORM_CACHE.get(w); if (out) return out;
+  const lem = lemmaOf(w);
+  out = [[w.word, ""], [w.kanji, ""], [w.reading, ""], [lem.kana, "dict"], [lem.kanji, "dict"]];
+  const f = w.forms || {};
+  const conj = [["masu", f.masu], ["te", f.te], ["ta", f.ta], ["nai", f.nai], ["dict", f.dict]];
+  if (f.masu && /ます$/.test(f.masu)) { const st = f.masu.slice(0, -2); for (const e of ["ました", "ません", "ませんでした", "ましょう", "たい"]) conj.push([e, st + e]); }
+  if (f.te) for (const e of ["います", "いる", "ください"]) conj.push(["te+" + e, f.te + e]);
+  // kanji spelling of each form: swap the kana head for the kanji one (あけ→開け)
+  let k = 0; while (lem.kanji && k < lem.kanji.length && k < lem.kana.length && lem.kanji[lem.kanji.length - 1 - k] === lem.kana[lem.kana.length - 1 - k]) k++;
+  const kh = lem.kanji ? lem.kana.slice(0, lem.kana.length - k) : "", jh = lem.kanji ? lem.kanji.slice(0, lem.kanji.length - k) : "";
+  for (const [lbl, v] of conj) {
+    if (!v) continue;
+    out.push([v, lbl]);
+    if (kh && v.startsWith(kh)) out.push([jh + v.slice(kh.length), lbl]);
+  }
+  out = out.filter(([x]) => x).map(([x, lbl]) => ({ text: x, lbl, jp: jpNorm(x), ro: romaFold(kanaRomaji(x)) }));
+  FORM_CACHE.set(w, out);
+  return out;
+}
+// Score one word against a query; 0 = no match. `form` is set when a conjugated form matched.
+function matchWord(w, q) {
+  const jq = jpNorm(q); if (!jq) return null;
+  const latin = !/[\u3040-\u30ff\u4e00-\u9fff々]/.test(jq);
+  let score = 0, form = null;
+  const take = (s, f) => { if (s > score) { score = s; form = f || null; } };
+  const rq = latin ? romaFold(q) : "";
+  for (const f of searchForms(w)) {
+    const hay = latin ? f.ro : f.jp, needle = latin ? rq : jq;
+    if (!needle || !hay) continue;
+    const at = hay.indexOf(needle); if (at < 0) continue;
+    const bonus = f.lbl && f.lbl !== "dict" ? -2 : 0;
+    if (hay === needle) take(100 + bonus, f.lbl && f.lbl !== "dict" ? f : null);
+    else if (at === 0) take(60 + bonus, null);
+    else if (needle.length >= (latin ? 3 : 1)) take(20, null);
+  }
+  if (latin) {
+    // Typed with tones => they must match ("bán" is not "bàn"); typed without => ignore tones.
+    const toned = noTone(q) !== viNorm(q), norm = toned ? viNorm : noTone;
+    const needle = norm(q), mean = norm(w.meaning_en);
+    const parts = mean.split(/[,;/()\[\]（）.:]+/).map((x) => x.trim());
+    if (parts.includes(needle)) take(90);
+    else if ((" " + mean.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ") + " ").includes(" " + needle + " ")) take(50);
+    else if (needle.length >= 3 && mean.includes(needle)) take(15);
+  }
+  return score ? { score, form } : null;
+}
+// Matches across every set, one row per word (same wordKey grouped).
+function searchWords(q, words = allWords()) {
+  const byKey = new Map();
+  for (const w of words) {
+    const m = matchWord(w, q); if (!m) continue;
+    const k = wordKey(w), cur = byKey.get(k);
+    if (!cur) byKey.set(k, { w, ...m, all: [w] });
+    else { cur.all.push(w); if (m.score > cur.score) Object.assign(cur, { w, ...m }); }
+  }
+  return [...byKey.values()].sort((a, b) => b.score - a.score || (a.w.lesson || 99) - (b.w.lesson || 99));
+}
+function searchFormLabel(lbl) {
+  const n = { masu: "ます形", te: "て形", ta: "た形", nai: "ない形", "ました": "ます形(過去)", "ません": "ます形(否定)", "ませんでした": "ます形(過去否定)", "ましょう": "ましょう形", "たい": "たい形" };
+  return n[lbl] || lbl.replace("te+", "て + ");
+}
+function searchResultsHtml(q) {
+  if (!q.trim()) return `<div class="center muted mt">${L3("Gõ kanji, kana, romaji hoặc nghĩa tiếng Việt.", "Type kanji, kana, romaji or the meaning.", "漢字・かな・ローマ字・意味で検索。")}</div>`;
+  const found = searchWords(q);
+  const rows = found.slice(0, 60).map(({ w, form, all }) => {
+    const where = [...new Set(all.map((x) => wordKind(x) === "book" ? L3("Bài ", "Lesson ", "課 ") + x.lesson : "Lumina"))].join(" · ");
+    const seen = all.map((x) => S.progress[x.id]).filter((p) => p && p.seen).sort((a, b) => b.seen - a.seen)[0];
+    const lv = seen ? learnedLevel(seen) : "";
+    const lvLbl = { hard: L3("Khó", "Hard", "難"), mid: L3("Đang học", "Learning", "学習中"), easy: L3("Dễ", "Easy", "易") };
+    const vids = allSources(w).length;
+    return `<div class="wl wl-tap sr-row" data-id="${esc(w.id)}">${rubyJp(w, "wl-jp")}<div class="wl-right"><span class="wl-en">${esc(w.meaning_en || "")}</span>
+      ${form ? `<span class="sr-form"><b>${esc(form.text)}</b> · ${esc(searchFormLabel(form.lbl))}</span>` : ""}
+      ${w.example && w.example.jp ? `<span class="sr-ex">${exHtml(w.example)}</span>` : ""}
+      <span class="ln-meta">${lv ? `<span class="ln-lv ln-${lv}">${lvLbl[lv]}</span>` : ""}<span class="ln-src">${esc(where)}${vids ? ` · ▶ ${vids} video` : ""}</span></span></div></div>`;
+  }).join("");
+  const enc = encodeURIComponent(q.trim());
+  const outside = `<div class="sr-out"><span class="muted">${L3("Tra ngoài:", "Look up:", "外部辞書:")}</span>
+    <a class="sr-link" href="https://mazii.net/vi-VN/search/word/javi/${enc}" target="_blank" rel="noopener">Mazii ↗</a>
+    <a class="sr-link" href="https://jisho.org/search/${enc}" target="_blank" rel="noopener">Jisho ↗</a></div>`;
+  return `<div class="ln-sum">${found.length ? L3(`${found.length} từ`, `${found.length} words`, `${found.length}語`) : L3("Không có trong từ của bạn.", "Not in your words.", "単語帳にありません。")}</div>
+    ${rows ? `<div class="wl-list">${rows}</div>` : ""}
+    ${found.length > 60 ? `<div class="center muted mt">${L3("Hiện 60 kết quả đầu", "Showing the first 60", "先頭60件を表示")}</div>` : ""}${outside}`;
+}
+function renderSearch() {
+  app().innerHTML = `${topbarMin(L3("Tìm từ", "Search", "検索"))}
+    <div class="view sr-view">
+      <input id="srQ" class="finput" type="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+        placeholder="${L3("入れて · ireru · bỏ vào", "入れて · ireru · put in", "入れて · ireru · 意味")}" value="${esc(SEARCH.q)}">
+      <div id="srOut">${searchResultsHtml(SEARCH.q)}</div>
+    </div>`;
+  bindBack("/");
+  const inp = document.getElementById("srQ"), out = document.getElementById("srOut");
+  const bindRows = () => app().querySelectorAll(".sr-row").forEach((r) => r.onclick = () => go("/word/" + encodeURIComponent(r.dataset.id)));
+  inp.oninput = () => { SEARCH.q = inp.value; out.innerHTML = searchResultsHtml(SEARCH.q); bindRows(); };
+  bindRows();
+  if (inp.focus) inp.focus();
+}
+
 /* ------------------------------------------------------- LEARNED WORDS (all sets) */
 const LEARNED = { src: "", lvl: "" };
 function learnedList() {
@@ -2083,6 +2214,7 @@ if (typeof document !== "undefined" && document.addEventListener) document.addEv
   const tg = (e.target && e.target.tagName || "").toLowerCase();
   if (tg === "input" || tg === "textarea" || tg === "select") return;
   const k = e.key, activate = k === " " || k === "Enter";
+  if (k === "/" && !EMBED) { e.preventDefault(); go("/search"); return; }
   if (activate && tg === "button") return;                // let the focused button handle it
   const press = (sel) => { const el = document.querySelector(sel); if (el && !el.disabled) { e.preventDefault(); el.click(); return true; } return false; };
   if (document.getElementById("akCard")) {                // anki test: Space flips, 1–4 = Again/Hard/Good/Easy

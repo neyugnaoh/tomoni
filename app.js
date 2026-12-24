@@ -2133,6 +2133,7 @@ function renderLearn(no) {
         <div class="lfc-wrap" id="lfcWrap">
           <div class="lfc${LRN.flipped ? " flipped" : ""}" id="lfc">
             <div class="lfc-front">
+              ${w.picture ? `<img class="learn-pic" src="${esc(picSrc(w.picture))}" alt="">` : ""}
               ${wordHero(w, { rubyHidden: false, ink: true })}
               <div class="lfc-hint">${t("tapReveal")}</div>
             </div>

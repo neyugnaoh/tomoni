@@ -37,6 +37,7 @@ const check = (name, code, pred) => {
   view("tag intro", "renderTagIntro(TAGS[0])", ["tf-row"]);
   view("review", "renderReview()", ["rv-scope"]);
   view("quiz", "startQuiz({type:'lesson',lesson:1})", ["goBack", "session"]);
+  check("learn card front shows the picture", "(()=>{LRN=null;renderLearn(1);LRN.idx=LRN.order.findIndex(x=>x.picture);renderLearn(1);const h=document.getElementById('app')?app().innerHTML:'';const f=h.split('lfc-back')[0];return f.includes('learn-pic')})()", (v) => v === true);
   view("learn card", "LRN=null;renderLearn(1)", ["lfc-front", "lfc-back"]);
   // renderWriteIntro uses querySelector on real DOM nodes, which the stub can't fake.
   view("write session (kanji)", "WRT={pool:[kanjiPseudo('日')],idx:0,revealed:false,back:'/kanji'};renderWriteSession()", ["wrtPhases", "wrtActWatch", "is-watch"]);

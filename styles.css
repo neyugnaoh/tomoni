@@ -1215,3 +1215,16 @@ html[data-theme="eink"] .k-dots i { border-color: #000; } html[data-theme="eink"
 html[data-theme="eink"] .kll-bar { background: #fff; border: 1px solid #000; } html[data-theme="eink"] .kll-bar i { background: #000; }
 html[data-theme="eink"] .kl-due { color: #000; text-decoration: underline; }
 html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
+
+/* books + lesson tabs */
+.ltabs { display: flex; gap: .3rem; margin: 0 0 1rem; border-bottom: 1.5px solid var(--line); overflow-x: auto; }
+.ltab { flex: 1; min-width: max-content; padding: .55rem .7rem; background: none; border: none; border-bottom: 3px solid transparent; margin-bottom: -1.5px; font: inherit; font-weight: 600; font-size: .9rem; color: var(--gray); cursor: pointer; }
+.ltab.on { color: var(--ink); border-bottom-color: var(--indigo); }
+.soon { text-align: center; padding: 2.5rem 1rem; }
+.soon-ico { font-size: 2.4rem; margin-bottom: .4rem; }
+.book-list { display: flex; flex-direction: column; gap: .6rem; margin-bottom: 1.2rem; }
+.book-card { display: flex; align-items: center; gap: .8rem; width: 100%; padding: .9rem 1rem; text-align: left; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; color: var(--ink); font: inherit; cursor: pointer; }
+.book-card.active { border-color: var(--indigo); }
+.book-ico { font-family: var(--mincho); font-size: 1.6rem; width: 2.4rem; text-align: center; }
+.book-info { flex: 1; display: flex; flex-direction: column; }
+.book-info small { color: var(--gray); }

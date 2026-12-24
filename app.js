@@ -729,13 +729,28 @@ const U = {
   learn: (no) => bookPrefix() ? bookPrefix() + "/lesson/" + no + "/learn" : "/learn/" + no,
   quiz: (no) => bookPrefix() ? bookPrefix() + "/lesson/" + no + "/quiz" : "/quiz/" + no,
   kanji: (no) => bookPrefix() ? bookPrefix() + "/lesson/" + no + "/kanji" : "/kanji-lesson/" + no,
+  exercises: (no) => (bookPrefix() || "") + "/lesson/" + no + "/exercises",
+  grammar: (no) => (bookPrefix() || "") + "/lesson/" + no + "/grammar",
+  kanjiAll: () => bookPrefix() ? bookPrefix() + "/kanji" : "/kanji-lessons",
 };
+// Tab bar shown on every lesson page of a book (vocab · kanji · exercises · grammar).
+function lessonTabs(no, active) {
+  if (!bookPrefix()) return "";
+  const tabs = [
+    ["vocab", L3("Từ vựng", "Vocab", "語彙"), U.lesson(no)],
+    ["kanji", "漢字", U.kanji(no)],
+    ["exercises", L3("Bài tập", "Exercises", "練習"), U.exercises(no)],
+    ["grammar", L3("Ngữ pháp", "Grammar", "文法"), U.grammar(no)],
+  ];
+  return `<div class="ltabs" role="tablist">${tabs.map(([k, label, url]) => `<button role="tab" class="ltab${k === active ? " on" : ""}" aria-selected="${k === active}" onclick="go('${url}')">${label}</button>`).join("")}</div>`;
+}
 // Old URL -> book URL (only when the active set is a book). Returns null if no redirect applies.
 function legacyToBook(h) {
   if (h === "/vocab") return "/books";
   const pre = bookPrefix(); if (!pre) return null;
   let m;
   if (h === "/lessons") return pre;
+  if (h === "/kanji-lessons") return pre + "/kanji";
   if ((m = h.match(/^\/lesson\/(-?\d+)$/))) return `${pre}/lesson/${m[1]}`;
   if ((m = h.match(/^\/learn\/(-?\d+)$/))) return `${pre}/lesson/${m[1]}/learn`;
   if ((m = h.match(/^\/quiz\/(-?\d+)$/))) return `${pre}/lesson/${m[1]}/quiz`;
@@ -748,6 +763,8 @@ async function routeBook(slug, rest) {
   if (activeSetId() !== book.setId) { SETSREG.active = book.setId; saveSetsReg(); await loadVocab(); }
   let m;
   if (rest === "" || rest === "/") return renderLessons();
+  if (rest === "/kanji") return renderKanjiLessons();
+  if ((m = rest.match(/^\/lesson\/(-?\d+)\/(exercises|grammar)$/))) return renderLessonSoon(parseInt(m[1], 10), m[2]);
   if ((m = rest.match(/^\/lesson\/(-?\d+)$/))) return renderIntro(parseInt(m[1], 10));
   if ((m = rest.match(/^\/lesson\/(-?\d+)\/learn$/))) return renderLearn(parseInt(m[1], 10));
   if ((m = rest.match(/^\/lesson\/(-?\d+)\/quiz$/))) return startQuiz({ type: "lesson", lesson: parseInt(m[1], 10) });
@@ -935,6 +952,7 @@ function renderLessons() {
         ${ICON.practice}
         <span class="p-txt"><b>${t("practice")}</b><small>${dueTotal ? t("practiceSub", dueTotal) : t("practiceNone")}</small></span>
       </button>
+      ${bookPrefix() ? `<button class="kh-lesson-entry" onclick="go('${U.kanjiAll()}')"><span class="kh-le-icon">漢</span><div class="kh-le-text"><div class="kh-le-title">${L3("Kanji theo bài", "Kanji by lesson", "課ごとの漢字")}</div></div></button>` : ""}
       <div class="section-head">${t("coreLessons", esc(activeSetName()), shownLessons)}</div>
       <div class="lesson-col winding">${col}</div>
       ${TAGS.length ? `<div class="section-head">${t("byTag")}</div><div class="tag-row">${tagRow}</div>` : ""}
@@ -957,7 +975,16 @@ function renderSets() {
   const active = activeSetId();
   const canDelete = rows.length > 1; // always keep at least one set
   const anyHidden = SETSREG.hiddenBundled.length > 0;
-  const list = rows.map((s) => `
+  const bookCards = BOOKS.filter((b) => bundledById(b.setId) && !SETSREG.hiddenBundled.includes(b.setId)).map((b) => {
+    const ws = bundledById(b.setId).words || [];
+    const nLessons = new Set(ws.map((w) => w.lesson).filter((n) => n >= 1)).size;
+    return `<button class="book-card${b.setId === active ? " active" : ""}" onclick="go('/book/${b.slug}')">
+      <span class="book-ico">本</span>
+      <span class="book-info"><b>${esc(b.title)}</b><small>${L3(`${nLessons} bài · ${ws.length} từ`, `${nLessons} lessons · ${ws.length} words`, `${nLessons}課 · ${ws.length}語`)}</small></span>
+      <span class="wrt-row-arrow">›</span></button>`;
+  }).join("");
+  const bookSetIds = new Set(BOOKS.map((b) => b.setId));
+  const list = rows.filter((s) => AUTHOR_MODE || !bookSetIds.has(s.id)).map((s) => `
     <div class="set-row ${s.id === active ? "active" : ""}">
       <button class="set-pick" data-id="${s.id}">
         <span class="set-mark">${s.id === active ? ICON.maru : ""}</span>
@@ -977,8 +1004,8 @@ function renderSets() {
       </div>` : "";
   app().innerHTML = `${topbarMin(t("sets"))}
     <div class="view">
-      <div class="sub muted" style="margin-bottom:1rem">${t("chooseSet")}</div>
-      <div class="set-list">${list}</div>
+      ${bookCards ? `<div class="section-head">${L3("Sách", "Books", "教材")}</div><div class="book-list">${bookCards}</div>` : ""}
+      ${list ? `<div class="section-head">${L3("Bộ từ của tôi", "My sets", "マイセット")}</div><div class="set-list">${list}</div>` : ""}
       ${authoring}
     </div>`;
   bindBack("/");
@@ -1682,6 +1709,16 @@ async function renderVocabEdit(id) {
 }
 
 /* ------------------------------------------------------------ LESSON INTRO */
+/* Exercises / Grammar tabs — content arrives with the exercises importer (see books plan). */
+function renderLessonSoon(no, kind) {
+  const isEx = kind === "exercises";
+  app().innerHTML = `${topbarMin(`${t("lesson")} ${no}`, U.lessons())}
+    <div class="view">${lessonTabs(no, kind)}
+      <div class="soon"><div class="soon-ico">${isEx ? "🎧" : "文"}</div>
+        <b>${isEx ? L3("Bài tập nghe", "Listening exercises", "聴解練習") : L3("Ngữ pháp", "Grammar", "文法")}</b>
+        <p class="muted">${L3("Sắp có.", "Coming soon.", "近日公開。")}</p></div>
+    </div>`;
+}
 function renderIntro(no) {
   const ws = BY_LESSON[no] || []; if (!ws.length) { go("/"); return; }
   if (S.lastLesson !== no) { S.lastLesson = no; save(); }
@@ -1692,42 +1729,15 @@ function renderIntro(no) {
     return `<div class="wl wl-tap" data-id="${w.id}">${rubyJp(w, "wl-jp")}<div class="wl-right"><span class="wl-en">${esc(w.meaning_en)}</span>${sourceLink(w)}${chips ? `<div class="wl-tags">${chips}</div>` : ""}</div><span class="wl-box ${box >= 4 ? "b" : ""}"></span></div>`;
   }).join("");
 
-  // Build kanji section — unique CJK characters in this lesson
-  const seen = new Set();
-  const kanjiItems = [];
-  for (const w of ws) {
-    for (const ch of (w.kanji || w.word || "")) {
-      if (ch >= "\u4e00" && ch <= "\u9fff" && !seen.has(ch)) {
-        seen.add(ch);
-        const info = kanjiInfo(ch);
-        const link = U.kanji(no);
-        const kun = info?.kun?.[0]?.replace(/\..*/,"") || "";
-        kanjiItems.push({ ch, info, link, kun });
-      }
-    }
-  }
-  const kanjiSection = kanjiItems.length ? `
-    <details class="il-kanji-wrap"${kanjiItems.length <= 8 ? " open" : ""}>
-      <summary class="section-head il-sum">漢字 Kanji (${kanjiItems.length}) · ${kanjiItems.filter((k) => kanjiLearned(k.ch)).length} ${L3("đã học", "learned", "習得")}</summary>
-      <div class="il-kanji-grid">
-        ${kanjiItems.map(({ ch, info, link, kun }) => `
-          <button class="il-kanji-chip" onclick="go('${link}')">
-            <span class="il-kanji-char">${ch}</span>
-            <span class="il-kanji-sub">${info ? esc(info.meanings[0]) : "→"}</span>
-            ${kun ? `<span class="il-kanji-kun">${esc(kun)}</span>` : ""}
-          </button>`).join("")}
-      </div>
-    </details>` : "";
-
   app().innerHTML = `${topbarMin(title, U.lessons())}
     <div class="view intro">
+      ${lessonTabs(no, "vocab")}
       <div class="big">${esc(title)}</div>
       <div class="sub">${t("wordsN", ws.length)} · ${t("learnFirst")}</div>
       <div style="display:flex;gap:.7rem">
         <button class="btn btn-ink btn-block btn-lg" id="learnBtn">${t("learn")}</button>
         <button class="btn btn-ink-outline btn-block btn-lg" id="testBtn">${t("test")}</button>
       </div>
-      ${kanjiSection}
       <div class="section-head" style="text-align:left;margin-left:.1rem">${t("reviewWords")}</div>
       <div class="wordlist">${list}</div>
     </div>`;
@@ -1954,14 +1964,7 @@ function renderKanjiHub() {
     <div class="page-wrap">
       ${topbarMin("漢字", "/")}
       <div class="page-body">
-        <button class="kh-lesson-entry" onclick="go('/kanji-lessons')">
-          <span class="kh-le-icon">課</span>
-          <div class="kh-le-text">
-            <div class="kh-le-title">${L3("Theo bài học", "By lesson", "課ごと")}</div>
-            <div class="kh-le-sub">${L3("Kanji theo từng bài Minna no Nihongo", "Kanji grouped by Minna no Nihongo lesson", "みんなの日本語の課別")}</div>
-          </div>
-          <span class="kh-le-arr">›</span>
-        </button>
+
         <div class="kh-divider">N5 Reference</div>
         <p class="kh-intro">${data.length} kanji · JLPT N5</p>
         <div class="kh-grid">${rows}</div>
@@ -2177,7 +2180,7 @@ function renderKanjiLessons() {
       <div class="kll-preview">${preview}</div>
     </button>`;
   }).join("");
-  app().innerHTML = `${topbarMin("漢字 · " + L3("Theo bài", "By lesson", "課ごと"), "/kanji")}
+  app().innerHTML = `${topbarMin("漢字 · " + L3("Theo bài", "By lesson", "課ごと"), bookPrefix() ? U.lessons() : "/kanji")}
     <div class="view">${rows || `<p class="center muted mt">${L3("Chưa có kanji.", "No kanji found.", "漢字がありません。")}</p>`}</div>`;
 }
 
@@ -2211,8 +2214,8 @@ function renderKanjiLesson(no) {
   const practiceAll = items.length
     ? `<button class="btn btn-ink btn-block kl-all-btn" onclick="wrtStartLesson(${no},[${items.map((i) => `'${i.char}'`).join(",")}])">✏ ${L3(`Luyện cả ${items.length} kanji`, `Practice all ${items.length} kanji`, `${items.length}漢字をまとめて練習`)}</button>
        <div class="kl-prog">${learned}/${items.length} ${L3("đã học", "learned", "習得")}</div>` : "";
-  app().innerHTML = `${topbarMin(`${t("lesson")} ${no} · 漢字`, "/kanji-lessons")}
-    <div class="view">${practiceAll}<div class="kl-cards">${cards}</div></div>`;
+  app().innerHTML = `${topbarMin(`${t("lesson")} ${no} · 漢字`, bookPrefix() ? U.lessons() : "/kanji-lessons")}
+    <div class="view">${lessonTabs(no, "kanji")}${practiceAll}<div class="kl-cards">${cards}</div></div>`;
 }
 
 function renderWriteIntro() {

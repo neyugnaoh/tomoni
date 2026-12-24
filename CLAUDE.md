@@ -57,3 +57,4 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 - Registry: `BOOKS` in `app.js` (slug ↔ bundled set id). Build URLs with `U.lesson(n)`, `U.learn(n)`, `U.quiz(n)`, `U.kanji(n)`, `U.lessons()` — never hard-code `/lesson/..`.
 - Old URLs (`/lessons`, `/lesson/n`, `/learn/n`, `/quiz/n`, `/kanji-lesson/n`, `/vocab`) redirect via `legacyToBook()`; custom sets (no slug) still use the legacy routes.
 - Unchanged: `/word/:id`, `/tag/:t`, `/review`, `/kanji*`. Progress keys stay `setId:lessonNo`.
+- Lesson page tabs (`lessonTabs()`): Từ vựng `/lesson/n` · Kanji `/lesson/n/kanji` · Bài tập `/lesson/n/exercises` · Ngữ pháp `/lesson/n/grammar` (the last two are "coming soon" placeholders). Kanji-by-lesson overview: `/book/<slug>/kanji` (no longer in the Kanji hub).

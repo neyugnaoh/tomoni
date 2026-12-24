@@ -69,3 +69,7 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 ## Desktop shell
 - ≥900px: fixed left sidebar (`#sidenav`, `renderSideNav()` runs in `route()`), `--maxw` 860px, 2-column lists, and the hub becomes a showcase (`.hub-hero`, `.hub-features`; both `display:none` on phones). Phones keep the single column + a Home button in `topbarMin`.
 - Screenshot check without the Chrome extension: `python3 -m http.server 8765` + `Google Chrome --headless=new --window-size=1360,1000 --screenshot=out.png URL` (headless can't go below ~500px wide).
+
+## Tests & pre-push hook
+- `node tools/test-all.js` runs everything (syntax, `smoke.js`, `test-handoff.js`). Add new test scripts to `CHECKS` there.
+- `.githooks/pre-push` runs it before every push and aborts on failure. Enable once per clone: `sh tools/install-hooks.sh`. Skip once: `git push --no-verify`.

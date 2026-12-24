@@ -75,3 +75,7 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 - `node tools/test-all.js` runs everything (syntax, `smoke.js`, `test-handoff.js`). Add new test scripts to `CHECKS` there.
 - `.githooks/pre-push` runs it before every push and aborts on failure. Enable once per clone: `sh tools/install-hooks.sh`. Skip once: `git push --no-verify`.
 - Desktop keyboard shortcuts (one global `keydown` handler near `exSkip`): learn = Space flip · ←/→ · S sound; quiz = 1–9 choose · Enter continue; exercise player = Space play/pause · ←/→ seek.
+
+## Tests inside a lesson
+- **Default = Anki-style** (`startAnki`, `/lesson/n/quiz`, `/quiz-tag/x`): flashcard → flip → Again/Hard/Good/Easy; cards re-queue inside the session (Again +2 cards & needs 2 Goods, Hard +5, Easy done) and the final result goes to the long-term SRS via `srsGrade` (`again|hard|good|easy`). Keys: Space flip, 1–4 grade.
+- **Multiple choice is separate** (`startQuiz`, `/lesson/n/choice`, `/choice-tag/x`), offered as a secondary link on the lesson/tag/learn-done pages.

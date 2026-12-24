@@ -289,6 +289,7 @@ function srsGrade(id, grade) {
   const p = S.progress[id] || { box: 0, due: 0, seen: 0, correct: 0, wrong: 0 };
   p.seen++;
   if (grade === "again") { p.wrong++; p.box = 1; }
+  else if (grade === "hard") { p.correct++; p.box = Math.max(1, p.box || 1); }   // remembered, but not a step up
   else if (grade === "easy") { p.correct++; p.box = Math.min(5, (p.box || 0) + 2); }
   else { p.correct++; p.box = Math.min(5, (p.box || 0) + 1); }
   p.due = now() + BOX_DAYS[p.box] * DAY;
@@ -731,7 +732,8 @@ const U = {
   lessons: () => bookPrefix() || "/lessons",
   lesson: (no) => (bookPrefix() || "") + "/lesson/" + no,
   learn: (no) => bookPrefix() ? bookPrefix() + "/lesson/" + no + "/learn" : "/learn/" + no,
-  quiz: (no) => bookPrefix() ? bookPrefix() + "/lesson/" + no + "/quiz" : "/quiz/" + no,
+  quiz: (no) => bookPrefix() ? bookPrefix() + "/lesson/" + no + "/quiz" : "/quiz/" + no,           // Anki-style (default)
+  choice: (no) => bookPrefix() ? bookPrefix() + "/lesson/" + no + "/choice" : "/choice/" + no,   // multiple-choice test
   kanji: (no) => bookPrefix() ? bookPrefix() + "/lesson/" + no + "/kanji" : "/kanji-lesson/" + no,
   exercises: (no) => (bookPrefix() || "") + "/lesson/" + no + "/exercises",
   exercise: (no, id) => (bookPrefix() || "") + "/lesson/" + no + "/exercise/" + id,
@@ -759,6 +761,7 @@ function legacyToBook(h) {
   if ((m = h.match(/^\/lesson\/(-?\d+)$/))) return `${pre}/lesson/${m[1]}`;
   if ((m = h.match(/^\/learn\/(-?\d+)$/))) return `${pre}/lesson/${m[1]}/learn`;
   if ((m = h.match(/^\/quiz\/(-?\d+)$/))) return `${pre}/lesson/${m[1]}/quiz`;
+  if ((m = h.match(/^\/choice\/(-?\d+)$/))) return `${pre}/lesson/${m[1]}/choice`;
   if ((m = h.match(/^\/kanji-lesson\/(-?\d+)$/))) return `${pre}/lesson/${m[1]}/kanji`;
   return null;
 }
@@ -774,7 +777,8 @@ async function routeBook(slug, rest) {
   if ((m = rest.match(/^\/lesson\/(-?\d+)\/grammar$/))) return renderLessonGrammar(parseInt(m[1], 10));
   if ((m = rest.match(/^\/lesson\/(-?\d+)$/))) return renderIntro(parseInt(m[1], 10));
   if ((m = rest.match(/^\/lesson\/(-?\d+)\/learn$/))) return renderLearn(parseInt(m[1], 10));
-  if ((m = rest.match(/^\/lesson\/(-?\d+)\/quiz$/))) return startQuiz({ type: "lesson", lesson: parseInt(m[1], 10) });
+  if ((m = rest.match(/^\/lesson\/(-?\d+)\/quiz$/))) return startAnki({ type: "lesson", lesson: parseInt(m[1], 10) });
+  if ((m = rest.match(/^\/lesson\/(-?\d+)\/choice$/))) return startQuiz({ type: "lesson", lesson: parseInt(m[1], 10) });
   if ((m = rest.match(/^\/lesson\/(-?\d+)\/kanji$/))) return renderKanjiLesson(parseInt(m[1], 10));
   return renderLessons();
 }
@@ -839,9 +843,11 @@ function route() {
   if (h === "/books") return renderSets();
   if ((m = h.match(/^\/lesson\/(-?\d+)$/))) return renderIntro(parseInt(m[1], 10));
   if ((m = h.match(/^\/learn\/(-?\d+)$/))) return renderLearn(parseInt(m[1], 10));
-  if ((m = h.match(/^\/quiz\/(-?\d+)$/))) return startQuiz({ type: "lesson", lesson: parseInt(m[1], 10) });
+  if ((m = h.match(/^\/quiz\/(-?\d+)$/))) return startAnki({ type: "lesson", lesson: parseInt(m[1], 10) });
+  if ((m = h.match(/^\/choice\/(-?\d+)$/))) return startQuiz({ type: "lesson", lesson: parseInt(m[1], 10) });
+  if ((m = h.match(/^\/choice-tag\/(.+)$/))) return startQuiz({ type: "tag", tag: decodeURIComponent(m[1]) });
   if ((m = h.match(/^\/tag\/(.+)$/))) return renderTagIntro(decodeURIComponent(m[1]));
-  if ((m = h.match(/^\/quiz-tag\/(.+)$/))) return startQuiz({ type: "tag", tag: decodeURIComponent(m[1]) });
+  if ((m = h.match(/^\/quiz-tag\/(.+)$/))) return startAnki({ type: "tag", tag: decodeURIComponent(m[1]) });
   if (h === "/practice") return startQuiz({ type: "practice" });
   if (h === "/numbers") return renderNumbers();
   if (h === "/sets") return renderSets();
@@ -1870,7 +1876,9 @@ if (typeof document !== "undefined" && document.addEventListener) document.addEv
   const k = e.key, activate = k === " " || k === "Enter";
   if (activate && tg === "button") return;                // let the focused button handle it
   const press = (sel) => { const el = document.querySelector(sel); if (el && !el.disabled) { e.preventDefault(); el.click(); return true; } return false; };
-  if (document.getElementById("lfc")) {                   // learn
+  if (document.getElementById("akCard")) {                // anki test: Space flips, 1–4 = Again/Hard/Good/Easy
+    if (activate) press("#akShow"); else { const g = { 1: "again", 2: "hard", 3: "good", 4: "easy" }[k]; if (g) press(`[data-g="${g}"]`); }
+  } else if (document.getElementById("lfc")) {                   // learn
     if (activate) press("#lfc"); else if (k === "ArrowRight") press("#nextBtn"); else if (k === "ArrowLeft") press("#prevBtn"); else if (k === "s" || k === "S") press("#sp");
   } else if (document.getElementById("contBtn")) { if (activate) press("#contBtn"); }   // quiz feedback
   else if (document.querySelector(".choice") && /^[1-9]$/.test(k)) press(`.choice[data-i="${Number(k) - 1}"]`);
@@ -1959,8 +1967,9 @@ function renderIntro(no) {
       <div class="sub">${t("wordsN", ws.length)} · ${t("learnFirst")}</div>
       <div style="display:flex;gap:.7rem">
         <button class="btn btn-ink btn-block btn-lg" id="learnBtn">${t("learn")}</button>
-        <button class="btn btn-ink-outline btn-block btn-lg" id="testBtn">${t("test")}</button>
+        <button class="btn btn-ink-outline btn-block btn-lg" id="testBtn">${L3("Ôn kiểu Anki", "Anki review", "Anki式復習")}</button>
       </div>
+      <button class="btn-link" id="choiceBtn">${L3("Hoặc làm bài trắc nghiệm", "Or take the multiple-choice test", "選択式テストにする")}</button>
       <div class="section-head" style="text-align:left;margin-left:.1rem">${t("reviewWords")}</div>
       <div class="wordlist">${list}</div>
     </div>`;
@@ -1968,6 +1977,7 @@ function renderIntro(no) {
   app().querySelectorAll(".wl-tap").forEach((el) => el.onclick = () => go("/word/" + encodeURIComponent(el.dataset.id)));
   document.getElementById("learnBtn").onclick = () => go(U.learn(no));
   document.getElementById("testBtn").onclick = () => go(U.quiz(no));
+  document.getElementById("choiceBtn").onclick = () => go(U.choice(no));
 }
 
 /* Lesson filter state for tag view — persists across re-renders of same tag */
@@ -2015,7 +2025,8 @@ function renderTagIntro(tag, _scrollTop) {
       <div class="big">${esc(tag)}</div>
       ${filterRow}
       <div class="sub tf-sub">${t("wordsN", ws.length)}${on ? ` · ${on.size} lesson${on.size > 1 ? "s" : ""}` : ""}</div>
-      <button class="btn btn-ink btn-block btn-lg" id="testBtn" ${ws.length < 2 ? "disabled" : ""}>${t("test")}</button>
+      <button class="btn btn-ink btn-block btn-lg" id="testBtn" ${ws.length < 1 ? "disabled" : ""}>${L3("Ôn kiểu Anki", "Anki review", "Anki式復習")}</button>
+      <button class="btn-link" id="choiceBtn" ${ws.length < 2 ? "disabled" : ""}>${L3("Hoặc làm bài trắc nghiệm", "Or take the multiple-choice test", "選択式テストにする")}</button>
       <div class="section-head" style="text-align:left;margin-left:.1rem">${t("reviewWords")}</div>
       <div class="wordlist">${list}</div>
     </div>`;
@@ -2029,10 +2040,8 @@ function renderTagIntro(tag, _scrollTop) {
   app().querySelectorAll(".wl-tap").forEach((el) => el.onclick = () => go("/word/" + encodeURIComponent(el.dataset.id)));
 
   // Test with filtered words
-  document.getElementById("testBtn").onclick = () => {
-    if (ws.length < 2) return;
-    startQuiz({ type: "tag", tag, words: ws });
-  };
+  document.getElementById("testBtn").onclick = () => { if (ws.length) startAnki({ type: "tag", tag, words: ws }); };
+  document.getElementById("choiceBtn").onclick = () => { if (ws.length >= 2) startQuiz({ type: "tag", tag, words: ws }); };
 
   if (!multiLesson) return;
 
@@ -2132,11 +2141,13 @@ function renderLearnDone(no) {
     <div class="view result">
       <div class="enso">${ENSO}</div>
       <div class="big">${t("learnDone")}</div>
-      <button class="btn btn-ink btn-block btn-lg" id="testBtn">${t("startTest")}</button>
+      <button class="btn btn-ink btn-block btn-lg" id="testBtn">${L3("Ôn kiểu Anki", "Anki review", "Anki式復習")}</button>
+      <button class="btn-link" id="choiceBtn">${L3("Hoặc làm bài trắc nghiệm", "Or take the multiple-choice test", "選択式テストにする")}</button>
       <button class="btn btn-block mt" id="homeBtn">${t("backHome")}</button>
     </div>`;
   bindBack("/");
   document.getElementById("testBtn").onclick = () => go(U.quiz(no));
+  document.getElementById("choiceBtn").onclick = () => go(U.choice(no));
   document.getElementById("homeBtn").onclick = () => go("/");
 }
 
@@ -3042,6 +3053,104 @@ function renderWriteDone() {
   bindBack("/");
   document.getElementById("againBtn").onclick = () => go("/write");
   document.getElementById("homeBtn").onclick = () => go("/");
+}
+
+/* -------------------------------------------------------------- ANKI-style test (default)
+ * Every word of the lesson/tag is shown as a flashcard; after flipping you grade it
+ * Again / Hard / Good / Easy and the card comes back in the same session accordingly:
+ *   Again → back after 2 cards, needs 2 consecutive Goods   Hard → back after 5 cards
+ *   Good  → done (or once more if it had been Again/Hard)    Easy → done immediately
+ * When a card is finished its overall result is written to the long-term SRS (srsGrade):
+ * had an Again → "again" · had a Hard → "hard" · first-try Good → "good" · first-try Easy → "easy".
+ * The multiple-choice test (startQuiz) is the separate "choice" route. */
+let AK = null;
+const AK_GAP = { again: 2, hard: 5, confirm: 6 };
+function startAnki(opts) {
+  const words = opts.words || (opts.type === "tag" ? (BY_TAG[opts.tag] || []) : (BY_LESSON[opts.lesson] || []));
+  if (!words.length) { go("/"); return; }
+  AK = { opts, queue: shuffle(words).map((w) => ({ w, step: 0, need: 1, lapsed: false, hard: false, first: true })), total: words.length, graduated: 0, flipped: false, grades: { again: 0, hard: 0, good: 0, easy: 0 }, firstTry: 0, xp: 0 };
+  renderAnki();
+}
+function ankiBack() { return AK.opts.type === "tag" ? "/tag/" + encodeURIComponent(AK.opts.tag) : U.lesson(AK.opts.lesson); }
+function ankiHint(c, g) {
+  if (g === "again") return L3("sau 2 thẻ", "in 2 cards", "2枚後");
+  if (g === "hard") return L3("sau 5 thẻ", "in 5 cards", "5枚後");
+  if (g === "easy") return L3("xong", "done", "完了");
+  return c.step + 1 >= c.need ? L3("xong", "done", "完了") : L3("thêm 1 lần", "once more", "もう1回");
+}
+function renderAnki() {
+  if (!AK.queue.length) return renderAnkiDone();
+  const c = AK.queue[0], w = c.w, pct = Math.round((AK.graduated / AK.total) * 100);
+  const back = AK.flipped ? `<div class="rv-back">
+      <div class="rv-reading">${esc(w.reading || "")}${w.romaji ? ` · ${esc(w.romaji)}` : ""}</div>
+      <div class="rv-meaning">${esc(w.meaning_en || "")}</div>
+      ${w.example && w.example.jp ? `<div class="rv-ex">${esc(w.example.jp)}</div>` : ""}
+      <button class="icon-btn rv-sound" id="akSound" aria-label="sound">${ICON.sound}</button>
+    </div>` : `<div class="rv-hint">${t("tapReveal")}</div>`;
+  const title = AK.opts.type === "tag" ? AK.opts.tag : `${t("lesson")} ${AK.opts.lesson}`;
+  const gradeBtn = (g, label, cls) => `<button class="btn rv-g ${cls}" data-g="${g}"><b>${label}</b><small>${ankiHint(c, g)}</small></button>`;
+  app().innerHTML = `${topbarMin(title, ankiBack())}
+    <div class="session ak">
+      <div class="sess-top"><button class="icon-btn" id="closeX" aria-label="close">${ICON.close}</button><div class="progress"><span style="width:${pct}%"></span></div></div>
+      <div class="rv-top"><span class="rv-remaining">${L3(`Còn ${AK.queue.length} thẻ`, `${AK.queue.length} cards left`, `残り${AK.queue.length}枚`)} · ${AK.graduated}/${AK.total}</span></div>
+      <div class="rv-card${AK.flipped ? " flipped" : ""}" id="akCard">
+        ${w.picture && AK.flipped ? `<img class="rv-pic" src="${esc(picSrc(w.picture))}" alt="">` : ""}
+        ${wordHero(w, { rubyHidden: !AK.flipped, ink: true })}
+        ${back}
+      </div>
+      <div class="rv-foot" id="akFoot">${AK.flipped
+        ? `<div class="rv-grades ak-grades">${gradeBtn("again", L3("Lại", "Again", "もう一度"), "rv-again")}${gradeBtn("hard", L3("Khó", "Hard", "難しい"), "rv-hard")}${gradeBtn("good", L3("Tốt", "Good", "良い"), "rv-good")}${gradeBtn("easy", L3("Dễ", "Easy", "簡単"), "rv-easy")}</div>`
+        : `<button class="btn btn-ink btn-block btn-lg" id="akShow">${t("tapReveal")}</button>`}</div>
+    </div>`;
+  document.getElementById("closeX").onclick = () => goBack(ankiBack());
+  const sp = document.getElementById("akSound"); if (sp) sp.onclick = (e) => { e.stopPropagation(); playWord(w); };
+  if (!AK.flipped) {
+    const flip = () => { AK.flipped = true; renderAnki(); playWord(w); };
+    document.getElementById("akCard").onclick = flip; document.getElementById("akShow").onclick = flip;
+  } else document.querySelectorAll("#akFoot [data-g]").forEach((b) => b.onclick = () => ankiGrade(b.dataset.g));
+}
+function ankiGrade(g) {
+  const c = AK.queue.shift(); AK.grades[g]++; AK.flipped = false;
+  let done = false;
+  if (g === "again") { c.lapsed = true; c.step = 0; c.need = 2; c.first = false; AK.queue.splice(Math.min(AK_GAP.again, AK.queue.length), 0, c); }
+  else if (g === "hard") { c.hard = true; c.first = false; AK.queue.splice(Math.min(AK_GAP.hard, AK.queue.length), 0, c); }
+  else if (g === "easy") done = true;
+  else { c.step++; if (c.step >= c.need) done = true; else { c.first = false; AK.queue.splice(Math.min(AK_GAP.confirm, AK.queue.length), 0, c); } }
+  if (done) {
+    AK.graduated++;
+    const final = c.lapsed ? "again" : c.hard ? "hard" : g === "easy" ? "easy" : "good";
+    if (c.first) AK.firstTry++;
+    srsGrade(c.w.id, final); const xp = c.lapsed ? 4 : 10; addXp(xp); AK.xp += xp;
+  }
+  save(); renderAnki();
+}
+function renderAnkiDone() {
+  registerStudyDay(); addXp(20); AK.xp += 20;
+  const acc = Math.round((AK.firstTry / Math.max(1, AK.total)) * 100);
+  if (AK.opts.type === "lesson") {
+    const L = (S.lessons[lkey(AK.opts.lesson)] ||= { crown: 0, bestAccuracy: 0, passed: false });
+    if (acc >= 60) { L.passed = true; L.crown = Math.min(3, (L.crown || 0) + 1); }
+    L.bestAccuracy = Math.max(L.bestAccuracy || 0, acc);
+  }
+  save();
+  const g = AK.grades;
+  app().innerHTML = `${topbarMin("")}
+    <div class="view result">
+      <div class="enso">${ENSO}</div>
+      <div class="big">${acc >= 60 ? t("resPass") : t("resFail")}</div>
+      <div class="result-stats">
+        <div class="rstat xp"><div class="rv">+${AK.xp}</div><div class="rl">${t("xp")}</div></div>
+        <div class="rstat acc"><div class="rv">${acc}%</div><div class="rl">${L3("đúng ngay lần đầu", "right first time", "一発正解")}</div></div>
+        <div class="rstat"><div class="rv">${AK.total}</div><div class="rl">${t("words")}</div></div>
+      </div>
+      <div class="muted center" style="font-size:.85rem">${L3("Lại", "Again", "もう一度")} ${g.again} · ${L3("Khó", "Hard", "難しい")} ${g.hard} · ${L3("Tốt", "Good", "良い")} ${g.good} · ${L3("Dễ", "Easy", "簡単")} ${g.easy}</div>
+      <button class="btn btn-ink btn-block btn-lg mt" id="homeBtn">${t("backHome")}</button>
+      <button class="btn btn-block mt" id="retryBtn">${t("retry")}</button>
+      <button class="btn-link" id="choiceBtn">${L3("Làm bài trắc nghiệm", "Take the multiple-choice test", "選択式テストにする")}</button>
+    </div>`;
+  document.getElementById("homeBtn").onclick = () => go("/");
+  document.getElementById("retryBtn").onclick = () => startAnki(AK.opts);
+  document.getElementById("choiceBtn").onclick = () => startQuiz(AK.opts);
 }
 
 /* -------------------------------------------------------------- QUIZ engine */

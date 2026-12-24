@@ -87,6 +87,19 @@ const check = (name, code, pred) => {
   // Audit fixes
   check("tag filter: pills inactive when 'All'", "TAG_FILTER={tag:null,on:null};LRN=null;renderTagIntro(TAGS.find(t=>new Set(BY_TAG[t].map(w=>w.lesson)).size>1));document.getElementById('app').innerHTML", (html) => /tf-all tf-active/.test(html) && !/tf-pill tf-active/.test(html));
   check("exercise player has prev/next", "(()=>{routeBook('minna-no-nihongo-shokyu-1','/lesson/1/exercise/l01-mondai-2');return document.getElementById('app').innerHTML})()", (html) => html.includes("l01-mondai-1") && html.includes("l01-mondai-3"));
+  // Anki-style test (default) vs multiple-choice (separate route)
+  view("anki card (front)", "startAnki({type:'lesson',lesson:1})", ["akCard", "akShow"]);
+  view("anki card (back)", "AK.flipped=true;renderAnki()", ["data-g=\"again\"", "data-g=\"hard\"", "data-g=\"good\"", "data-g=\"easy\""]);
+  check("anki: Again re-queues the card 2 later, needs 2 Goods", "(()=>{startAnki({type:'lesson',lesson:1});const id=AK.queue[0].w.id,n=AK.queue.length;ankiGrade('again');const pos=AK.queue.findIndex(c=>c.w.id===id);const c=AK.queue[pos];return [n,AK.queue.length,pos,c.need,AK.graduated]})()", (r) => r[0] === r[1] && r[2] === 2 && r[3] === 2 && r[4] === 0);
+  check("anki: Hard re-queues 5 later without graduating", "(()=>{startAnki({type:'lesson',lesson:1});const id=AK.queue[0].w.id;ankiGrade('hard');return [AK.queue.findIndex(c=>c.w.id===id),AK.graduated]})()", (r) => r[0] === 5 && r[1] === 0);
+  check("anki: Easy graduates at once and writes SRS", "(()=>{startAnki({type:'lesson',lesson:1});const id=AK.queue[0].w.id;delete S.progress[id];ankiGrade('easy');return [AK.graduated,S.progress[id].box]})()", (r) => r[0] === 1 && r[1] === 2);
+  check("anki: Good on a fresh card graduates (box 1)", "(()=>{startAnki({type:'lesson',lesson:1});const id=AK.queue[0].w.id;delete S.progress[id];ankiGrade('good');return [AK.graduated,S.progress[id].box]})()", (r) => r[0] === 1 && r[1] === 1);
+  check("anki: lapsed card ends as 'again' (box 1) after 2 Goods", "(()=>{startAnki({type:'lesson',lesson:1});const c=AK.queue[0],id=c.w.id;S.progress[id]={box:4,due:0,seen:0,correct:0,wrong:0};ankiGrade('again');for(let i=0;i<60&&AK.queue.some(q=>q.w.id===id);i++){const front=AK.queue[0];ankiGrade(front.w.id===id?'good':'easy')}return [S.progress[id].box,AK.grades.again,AK.queue.some(q=>q.w.id===id)]})()", (r) => r[0] === 1 && r[1] === 1 && r[2] === false);
+  check("anki: whole session terminates", "(()=>{startAnki({type:'lesson',lesson:1});let n=0;while(AK.queue.length&&n++<500)ankiGrade(n<25?(n%3===0?'again':n%3===1?'good':'hard'):'good');return AK.queue.length})()", (r) => r === 0);
+  view("anki result", "renderAnkiDone()", ["retryBtn", "choiceBtn"]);
+  view("lesson page offers both tests", "renderIntro(1)", ["testBtn", "choiceBtn"]);
+  view("choice test still works", "routeBook('minna-no-nihongo-shokyu-1','/lesson/1/choice')", ["choice", "session"]);
+  check("quiz/choice urls", "[U.quiz(3),U.choice(3),legacyToBook('/choice/3')]", (r) => r[0].endsWith("/lesson/3/quiz") && r[1].endsWith("/lesson/3/choice") && r[2].endsWith("/lesson/3/choice"));
   console.log(fails ? `\n${fails} FAILED` : "\nall passed");
   process.exit(fails ? 1 : 0);
 })();

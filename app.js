@@ -320,13 +320,87 @@ function lemmaOf(w) {
   const kana = KANA_ONLY.test(word) ? word : (KANA_ONLY.test(w.reading || "") ? w.reading : word);
   return { kana, kanji: kanji || (KANJI_RE.test(word) ? word : "") };
 }
-const wordKey = (w) => { const l = lemmaOf(w); return l.kana + "|" + l.kanji; };
+// `sameAs` is an explicit link (made on save, or chosen on the word page) to another word's key.
+const lemmaKey = (w) => { const l = lemmaOf(w); return l.kana + "|" + l.kanji; };
+const wordKey = (w) => w.sameAs || lemmaKey(w);
 // Same word, tolerant of one side having no kanji form (used for "also in" links, not for sharing schedules).
 function sameLemma(a, b) { const x = lemmaOf(a), y = lemmaOf(b); return x.kana === y.kana && (!x.kanji || !y.kanji || x.kanji === y.kanji); }
 function twinIds(id) {
   const me = allWords().find((w) => String(w.id) === String(id)); if (!me) return [];
   const k = wordKey(me);
   return allWords().filter((w) => w.id !== me.id && wordKey(w) === k).map((w) => w.id);
+}
+// ---- one word, many sources ----------------------------------------------------
+// Each set (a book, "From Lumina", a future book) is a source. A word's sources are the records sharing its key.
+function sourcesOf(w, words = allWords()) { const k = wordKey(w); return [w, ...words.filter((x) => x.id !== w.id && wordKey(x) === k)]; }
+// Same reading, but one side has no kanji: possibly the same word (はし → 橋 or 箸), so never merged silently.
+function relatedTo(w, words = allWords()) { const k = wordKey(w); return words.filter((x) => x.id !== w.id && wordKey(x) !== k && sameLemma(w, x)); }
+function placeLabel(x) {
+  if (wordKind(x) !== "book") return wordSetName(x) || "Lumina";
+  const m = WORD_SET.get(x.id), b = bookBySet(m ? m.setId : activeSetId());
+  const name = b ? b.title.replace(/ *初級.*$/, "") : wordSetName(x);
+  return name + (x.lesson >= 1 ? " · " + L3("Bài ", "Lesson ", "第") + x.lesson + L3("", "", "課") : "");
+}
+// Called while saving a record from Lumina: link it to a word we already have.
+// Returns that word (or null). `others` must not include the set being saved into.
+function linkToKnown(rec, others) {
+  if (!rec.sameAs && !rec.notSame) {
+    if (!others.some((x) => wordKey(x) === wordKey(rec))) {
+      const keys = new Set(others.filter((x) => sameLemma(rec, x)).map(wordKey));
+      if (keys.size === 1) rec.sameAs = [...keys][0];      // only one candidate; several => ask on the word page
+    }
+  }
+  const same = others.filter((x) => wordKey(x) === wordKey(rec));
+  return same.find((x) => wordKind(x) === "book") || same[0] || null;
+}
+async function setSameAs(wordId, key) {
+  const found = await findWordSet(wordId); if (!found) return false;
+  const rec = found.set.words[found.idx];
+  if (key) { rec.sameAs = key; delete rec.notSame; } else { delete rec.sameAs; rec.notSame = true; }
+  await idbPut(found.setId, found.set);
+  await loadVocab();
+  if (key) {   // share the more recently reviewed schedule
+    const rows = [rec, ...allWords().filter((x) => wordKey(x) === key)];
+    const best = rows.map((x) => S.progress[x.id]).filter((p) => p && p.seen).sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0))[0];
+    if (best) { for (const x of rows) S.progress[x.id] = { ...best }; save(); }
+  }
+  return true;
+}
+function sourcesHtml(w) {
+  const all = sourcesOf(w), rel = relatedTo(w);
+  const custom = (x) => wordKind(x) === "custom";
+  const row = (x) => {
+    const m = WORD_SET.get(x.id), book = wordKind(x) === "book" ? bookBySet(m ? m.setId : activeSetId()) : null;
+    const vids = vocabSources(x).length, here = x.id === w.id;
+    return `<div class="vd-source${here ? " here" : ""}">
+      <button class="vd-source-main" data-wid="${esc(x.id)}"${here ? " disabled" : ""}>
+        <span class="vd-source-place">${esc(placeLabel(x))}${vids ? ` · ▶ ${vids} video` : ""}</span>
+        <span class="vd-source-word">${esc(x.kanji && x.kanji !== x.word ? x.kanji + "（" + x.word + "）" : x.word)} <small>${esc(x.meaning_en || "")}</small></span>
+        ${!here && x.example && x.example.jp ? `<span class="vd-source-ex">${exHtml(x.example)}</span>` : ""}
+      </button>
+      ${book && x.lesson >= 1 ? `<button class="vd-source-act" data-go="/book/${esc(book.slug)}/lesson/${esc(x.lesson)}">${L3("Mở bài", "Open lesson", "課を開く")}</button>` : ""}
+      ${custom(x) && x.sameAs ? `<button class="vd-source-act" data-unlink="${esc(x.id)}">${L3("Tách", "Unlink", "分離")}</button>` : ""}
+    </div>`;
+  };
+  const maybe = (x) => {
+    // the link is stored on the user's own record; bundled books stay untouched
+    const mine = custom(w) ? w : custom(x) ? x : null, other = mine === w ? x : w;
+    return `<div class="vd-source maybe"><button class="vd-source-main" data-wid="${esc(x.id)}">
+        <span class="vd-source-place">${esc(placeLabel(x))}</span>
+        <span class="vd-source-word">${esc(x.kanji || x.word)} <small>${esc(x.meaning_en || "")}</small></span></button>
+      ${mine ? `<button class="vd-source-act" data-link="${esc(mine.id)}" data-key="${esc(wordKey(other))}">${L3("Gộp", "Same word", "同じ語")}</button>` : ""}</div>`;
+  };
+  return `<div class="section-head" style="text-align:left;margin-top:1.2rem">${L3("Nguồn", "Sources", "出典")} (${all.length})</div>
+    <div class="vd-source-list">${all.map(row).join("")}</div>
+    ${rel.length ? `<div class="section-head" style="text-align:left;margin-top:1rem">${L3("Có thể là cùng một từ", "Possibly the same word", "同じ語かも")}</div>
+      <div class="vd-source-list">${rel.slice(0, 8).map(maybe).join("")}</div>` : ""}`;
+}
+function bindSources(id) {
+  const box = document.getElementById("vd-also-in"); if (!box || !box.querySelectorAll) return;
+  box.querySelectorAll("[data-wid]").forEach((b) => b.onclick = () => go("/word/" + encodeURIComponent(b.dataset.wid)));
+  box.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+  box.querySelectorAll("[data-link]").forEach((b) => b.onclick = async () => { await setSameAs(b.dataset.link, b.dataset.key); renderVocabDetail(id); });
+  box.querySelectorAll("[data-unlink]").forEach((b) => b.onclick = async () => { await setSameAs(b.dataset.unlink, ""); renderVocabDetail(id); });
 }
 function srsGrade(id, grade) {
   const p = S.progress[id] || { box: 0, due: 0, seen: 0, correct: 0, wrong: 0 };
@@ -928,7 +1002,7 @@ function lessonMastery(no) { const ws = BY_LESSON[no] || []; if (!ws.length) ret
 function lessonDue(no) { return (BY_LESSON[no] || []).filter((w) => isDue(w.id)).length; }
 const lkey = (no) => activeSetId() + ":" + no;
 function lessonCrown(no) { return S.lessons[lkey(no)]?.crown || 0; }
-function allDue() { return allWords().filter((w) => isDue(w.id)); }
+function allDue() { const k = new Set(); return allWords().filter((w) => isDue(w.id) && !k.has(wordKey(w)) && k.add(wordKey(w))); }
 
 /* ---------------------------------------------------------- headers */
 function hubHeader() {
@@ -1802,7 +1876,7 @@ function renderLearned() {
     const lv = learnedLevel(p);
     const src = [...kinds].map((k) => k === "book" ? `${L3("Sách", "Book", "教材")}${w.lesson ? " L" + w.lesson : ""}` : "Lumina").join(" · ");
     const seg = Array.from({ length: 5 }, (_, i) => `<span class="vd-seg${i < (p.box || 0) ? " on" : ""}"></span>`).join("");
-    return `<div class="wl wl-tap ln-row" data-id="${esc(w.id)}">${rubyJp(w, "wl-jp")}<div class="wl-right"><span class="wl-en">${esc(w.meaning_en || "")}</span><span class="ln-meta"><span class="ln-lv ln-${lv}">${lvlLbl[lv]}</span><span class="ln-src">${esc(src)}</span></span></div><span class="ln-side"><span class="vd-bar">${seg}</span><span class="ln-due">${esc(fmtDue(p.due))}</span></span></div>`;
+    return `<div class="wl wl-tap ln-row" data-id="${esc(w.id)}"><span class="ln-word">${rubyJp(w, "wl-jp")}</span><div class="wl-right"><span class="wl-en">${esc(w.meaning_en || "")}</span><span class="ln-meta"><span class="ln-lv ln-${lv}">${lvlLbl[lv]}</span><span class="ln-src">${esc(src)}</span></span></div><span class="ln-side"><span class="vd-bar">${seg}</span><span class="ln-due">${esc(fmtDue(p.due))}</span></span></div>`;
   }).join("");
   app().innerHTML = `${topbarMin(L3("Từ đã học", "Learned words", "学習済み"))}
     <div class="view ln-view">
@@ -1831,35 +1905,6 @@ function renderReviewDone() {
 
 /* ------------------------------------------------------- VOCAB DETAIL */
 function fmtClock(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
-
-// Search bundled + custom sets for a word matching word/kanji/reading (excluding
-// the word's own set so we don't self-reference). Returns an array of matches:
-// [{ setName, setId, word, bundled }]
-async function findCrossRefs(me, excludeId) {
-  const matches = [];
-  const { word, kanji, reading } = me;
-  const hit = (w) =>
-    sameLemma(me, w) ||
-    (w.word && (w.word === word || w.word === kanji || w.word === reading)) ||
-    (w.kanji && w.kanji !== "" && (w.kanji === word || w.kanji === kanji)) ||
-    (w.reading && w.reading === reading && reading);
-
-  // Bundled sets (always in memory)
-  for (const s of bundledSets()) {
-    if (s.id === excludeId) continue;
-    const found = (s.words || []).find(hit);
-    if (found) matches.push({ setName: s.name, setId: s.id, word: found, bundled: true });
-  }
-  // Custom sets (in IndexedDB)
-  for (const meta of SETSREG.custom) {
-    if (meta.id === excludeId) continue;
-    const set = await idbGet(meta.id).catch(() => null);
-    if (!set || !set.words) continue;
-    const found = set.words.find(hit);
-    if (found) matches.push({ setName: meta.name, setId: meta.id, word: found, bundled: false });
-  }
-  return matches;
-}
 
 // Find which custom set owns a word (by id). Returns { setId, setData, wordIndex }
 // or null for bundled/not-found words (bundled words can still be viewed, not edited).
@@ -1962,7 +2007,7 @@ function renderVocabDetail(id) {
           <div class="vd-stat"><span class="vd-v">${acc == null ? "—" : acc + "%"}</span><span class="vd-k">${t("accuracyLabel")}</span></div>
           <div class="vd-stat"><span class="vd-v">${esc(fmtDue(p.due))}</span><span class="vd-k">${t("nextReview")}</span></div>
         </div>
-        <div id="vd-also-in"></div>
+        <div id="vd-also-in">${sourcesHtml(w)}</div>
         ${right}
       </div>
     </div>`;
@@ -1970,33 +2015,7 @@ function renderVocabDetail(id) {
   const sp = document.getElementById("vdSound"); if (sp) sp.onclick = () => playWord(w);
   const eb = document.getElementById("editBtn"); if (eb) eb.onclick = () => go("/word-edit/" + encodeURIComponent(id));
 
-  // Async: find this word in other sets and inject the "Also in" section.
-  (async () => {
-    const ownerSet = await findWordSet(id);
-    const refs = await findCrossRefs(w, ownerSet ? ownerSet.setId : activeSetId());
-    if (!refs.length) return;
-    const container = document.getElementById("vd-also-in");
-    if (!container) return;
-    container.innerHTML = `
-      <div class="section-head" style="text-align:left;margin-top:1.2rem">${t("alsoIn")}</div>
-      <div class="vd-also-list">${refs.map((r) => `
-        <button class="vd-also-card" data-sid="${esc(r.setId)}" data-wid="${esc(r.word.id)}">
-          <span class="vd-also-set">${esc(r.setName)}</span>
-          <span class="vd-also-sep">·</span>
-          <span class="vd-also-lesson">${t("lesson")} ${r.word.lesson || 1}</span>
-          <span class="vd-also-meaning">${esc(r.word.meaning_en || "")}</span>
-          ${ICON.next}
-        </button>`).join("")}
-      </div>`;
-    container.querySelectorAll(".vd-also-card").forEach((btn) => {
-      btn.onclick = () => {
-        // Switch to that set and open the word's detail page.
-        const sid = btn.dataset.sid, wid = btn.dataset.wid;
-        SETSREG.active = sid; saveSetsReg();
-        loadVocab().then(() => go("/word/" + encodeURIComponent(wid)));
-      };
-    });
-  })();
+  bindSources(id);
 }
 
 /* --------------------------------------------------------- VOCAB EDIT */
@@ -4143,7 +4162,7 @@ async function boot() {
     const nonce = req._n; delete req._n;
     const ack = { app: "tomoni", type: "ack", op: incoming ? "add" : "del", n: nonce, word: req.word, ok: true };
     try {
-      if (incoming) { const r = await addVocabFromLink(incoming); ack.ok = !!r; ack.dup = !!(r && r.dup); }
+      if (incoming) { const r = await addVocabFromLink(incoming); ack.ok = !!r; ack.dup = !!(r && r.dup); if (r && r.known) ack.known = r.known; }
       else ack.removed = await deleteVocabFromLink(delRequest);
     } catch (e) { ack.ok = false; ack.error = String(e.message || e); toast("Failed: " + (e.message || e)); route(); }
     // When loaded in lumina's hidden iframe, confirm the result back to it.
@@ -4207,7 +4226,9 @@ async function addVocabFromLink(entry) {
   // Verbs/adjectives from Lumina arrive as the dictionary form + group: build the forms table.
   const gen = (entry.group || entry.pos === "i-adj") ? conjugateVerb(entry.word, entry.pos === "i-adj" ? "i-adj" : entry.group) : {};
   const fresh = { ...entry, forms: Object.keys(entry.forms || {}).length ? entry.forms : gen, sources: src ? [src] : [] };
-  let setId, wordId, dup = false;
+  let setId, wordId, dup = false, known = null;
+  await loadAllWords();
+  const others = ALLW.filter((x) => !(WORD_SET.get(x.id) || {}).setName || WORD_SET.get(x.id).setName !== SET_NAME);
   if (meta) {
     const set = (await idbGet(meta.id).catch(() => null)) || { id: meta.id, name: SET_NAME, words: [] };
     const existing = set.words.find(sameWord);
@@ -4221,8 +4242,10 @@ async function addVocabFromLink(entry) {
       if ((!existing.example || !existing.example.jp) && entry.example && entry.example.jp) existing.example = entry.example;
       dup = true;
       wordId = existing.id;
+      known = linkToKnown(existing, others);
     } else {
       const newWord = { id: Date.now() * 1000 + set.words.length, ...fresh };
+      known = linkToKnown(newWord, others);
       set.words.push(newWord);
       wordId = newWord.id;
     }
@@ -4233,7 +4256,9 @@ async function addVocabFromLink(entry) {
     setId = meta.id;
   } else {
     const newId = Date.now() * 1000;
-    const r = await saveCustomSet(SET_NAME, [{ id: newId, ...fresh }]);
+    const rec = { id: newId, ...fresh };
+    known = linkToKnown(rec, others);
+    const r = await saveCustomSet(SET_NAME, [rec]);
     setId = r.id;
     wordId = newId;
   }
@@ -4241,9 +4266,13 @@ async function addVocabFromLink(entry) {
   historyAddWord(wordId);
   const srcUri = (entry.source || (entry.sources && entry.sources[0])) && (entry.source || entry.sources[0]).uri;
   if (srcUri) historyAddVideo(srcUri);
-  toast((dup ? "Already saved: " : "Saved: ") + entry.word);
+  // A word we already had: the new record joins its schedule instead of starting over.
+  const knownAt = known ? placeLabel(known) : "";
+  if (known && !S.progress[wordId] && S.progress[known.id]) { S.progress[wordId] = { ...S.progress[known.id] }; save(); }
+  toast(known ? L3(`${entry.word} đã có ở ${knownAt}, đã gắn thêm nguồn`, `${entry.word} is already in ${knownAt}, source added`, `${entry.word}は${knownAt}にあります`)
+    : (dup ? "Already saved: " : "Saved: ") + entry.word);
   go("/word/" + encodeURIComponent(wordId));
-  return { dup, wordId };
+  return { dup, wordId, known: knownAt };
 }
 
 // Remove a word handed off from lumina (#del=...). Searches all custom sets

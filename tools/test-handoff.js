@@ -40,6 +40,19 @@ const hashOf = (url) => "#" + url.split("#")[1];
   const saved = await r.h.run("(async()=>{const set=await idbGet(SETSREG.custom.find(s=>s.name==='From Lumina').id);return set.words.find(w=>w.word==='食べる')})()");
   eq("verb forms generated on import", saved && [saved.forms.te, saved.forms.nai, saved.sources[0].form], ["食べて", "食べない", "食べました"]);
 
+  // a word the book already has: linked as another source, shares the key, and the ack says where
+  const known = Link.buildVocabFromLumina({ word: "入れる", reading: "いれる", meaning_en: "to put in", videoId: "abc", t: 3, videoTitle: "T", group: 2, pos: "verb" });
+  r = await boot(hashOf(Link.buildTomoniImportUrl(known, "http://x", "K1")));
+  const ka = r.posted[0] && r.posted[0][0];
+  eq("known word: ack says where it already is", !!(ka && /16/.test(ka.known || "")), true);
+  eq("known word: sources gathered in one place", await r.h.run("(()=>{const w=allWords().find(x=>x.word==='入れる');return [sourcesOf(w).length, sourcesHtml(w).includes('/lesson/16')]})()"), [2, true]);
+  // kana only: one candidate links itself; unlink sticks
+  const kana = Link.buildVocabFromLumina({ word: "ねこ", reading: "ねこ", meaning_en: "cat", videoId: "abc", t: 4, videoTitle: "T" });
+  r = await boot(hashOf(Link.buildTomoniImportUrl(kana, "http://x", "K2")));
+  eq("kana-only word with one candidate is linked, and can be unlinked", await r.h.run("(async()=>{const mine=()=>allWords().find(x=>x.word==='ねこ'&&wordKind(x)==='custom');const a=sourcesOf(mine()).length;await setSameAs(mine().id,'');return [a, sourcesOf(mine()).length, relatedTo(mine()).length]})()"), [2, 1, 1]);
+  // several candidates: never merged silently
+  eq("ambiguous kana is not auto-linked", await r.h.run("(()=>{const rec={id:'q',word:'はし',reading:'はし'};linkToKnown(rec,[{id:'a',word:'はし',kanji:'橋',reading:'はし'},{id:'b',word:'はし',kanji:'箸',reading:'はし'}]);return rec.sameAs||null})()"), null);
+
   // backup → restore: round-trips the Lumina set, and merging the same file twice never duplicates
   r = await boot(hashOf(Link.buildTomoniImportUrl(verb, "http://x", "N5")));
   const bkOut = await r.h.run("(async()=>{const b=JSON.parse(JSON.stringify(await buildBackup()));S.progress.keepme={box:3,due:1,seen:1,lastAt:1};const w1=(await idbGet(b.registry.custom[0].id)).words.length;await applyRestore(b,'merge');await applyRestore(b,'merge');const st=await idbGet(SETSREG.custom[0].id);return JSON.stringify([b.format,b.version,w1,st.words.length,SETSREG.custom.length,!!S.progress.keepme])})()");

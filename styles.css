@@ -1401,7 +1401,7 @@ html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
   body:has(.vd-wide) .topbar-min { max-width: 1000px; }
   .view.vd-wide { padding-left: 1.8rem; padding-right: 1.8rem; }
   .vd-wide .vd-grid { grid-template-columns: 200px minmax(0, 1fr) 280px; gap: 1.5rem; max-width: calc(1000px - 3.6rem); }
-  .vd-wide #vd-also-in { max-width: calc(1000px - 3.6rem); margin: 1.5rem auto 0; }
+  .vd-wide #vd-also-in { grid-column: 2; grid-row: 2; min-width: 0; }   /* under the word card */
   .vd-wide .vd-also-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 }
 .vd-add-meaning { display: block; margin: .4rem auto 0; padding: .45rem 1rem; border: 1.5px dashed var(--line); border-radius: 999px; background: none; color: var(--indigo); font: inherit; font-weight: 600; cursor: pointer; }
@@ -1445,10 +1445,31 @@ html.embed .rv-card { height: clamp(220px, calc(100dvh - 230px), 400px); }
 .wl.sr-row { flex-direction: column; align-items: stretch; gap: .25rem; }
 .sr-row .wl-jp { align-self: flex-start; max-width: 100%; overflow-wrap: anywhere; }
 .sr-row .wl-right, .sr-row .wl-en { overflow-wrap: anywhere; }
-.wl.ln-row .wl-jp { flex: 0 1 auto; max-width: 42%; overflow-wrap: anywhere; }
+/* fixed word column; the wrapper is needed because a <ruby> ignores width limits */
+.ln-row .ln-word { flex: 0 0 34%; max-width: 11rem; min-width: 0; overflow-wrap: anywhere; line-break: anywhere; }
+.ln-row .ln-word .wl-jp { min-width: 0; }
 .wl.ln-row .wl-right { overflow-wrap: anywhere; }
 .sr-form { display: block; font-size: .8rem; color: var(--gray); }
 .sr-ex { display: block; font-size: .82rem; color: var(--gray); line-height: 2; }
 .sr-ex rt { font-size: .55em; }
 .sr-out { display: flex; gap: .8rem; align-items: center; justify-content: center; margin-top: 1rem; font-size: .9rem; }
 .sr-link { color: inherit; font-weight: 700; }
+
+/* one word, many sources */
+.vd-source-list { display: flex; flex-direction: column; gap: .4rem; }
+.vd-source { display: flex; align-items: center; gap: .5rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .5rem .7rem; }
+.vd-source.here { border-color: var(--ink); }
+.vd-source.maybe { border-style: dashed; }
+.vd-source-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; overflow-wrap: anywhere; }
+.vd-source-main:disabled { cursor: default; }
+.vd-source-place { font-size: .72rem; font-weight: 700; color: var(--gray); }
+.vd-source-word small { color: var(--gray); margin-left: .3rem; }
+.vd-source-ex { font-size: .82rem; color: var(--gray); line-height: 2; }
+.vd-source-ex rt { font-size: .55em; }
+.vd-source-act { flex: none; font: inherit; font-size: .75rem; color: inherit; background: none; border: 1px solid var(--line); border-radius: 999px; padding: .2rem .6rem; cursor: pointer; }
+.ln-meta > * { white-space: nowrap; }
+@media (max-width: 520px) {
+  .wl.ln-row { flex-wrap: wrap; }
+  .ln-row .ln-word { flex-basis: 30%; }
+  .wl.ln-row .ln-side { flex-basis: 100%; flex-direction: row; justify-content: flex-end; align-items: center; }
+}

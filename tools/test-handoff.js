@@ -40,6 +40,17 @@ const hashOf = (url) => "#" + url.split("#")[1];
   const saved = await r.h.run("(async()=>{const set=await idbGet(SETSREG.custom.find(s=>s.name==='From Lumina').id);return set.words.find(w=>w.word==='食べる')})()");
   eq("verb forms generated on import", saved && [saved.forms.te, saved.forms.nai, saved.sources[0].form], ["食べて", "食べない", "食べました"]);
 
+  // embed mode: status for a video's words, then a graded event from the embedded review
+  r = await boot("#/embed/status/vidE1");
+  await r.h.run("ALLW=[{id:'ze1',lesson:0,word:'ゆめ',kanji:'夢',reading:'ゆめ',meaning_en:'dream',tags:[],sources:[{app:'lumina',uri:'lumina://video/vidE1?t=5',label:'x'}]}];WORD_SET=new Map([['ze1',{kind:'custom',setName:'From Lumina'}]]);S.progress.ze1={box:1,due:0,seen:1,correct:0,wrong:1,last:'hard'};renderEmbedStatus('vidE1')");
+  const st = r.posted.map((x) => x[0]).filter((m) => m.type === "status").pop();
+  eq("embed status lists the video's words", st && [st.videoId, st.words.length, st.words[0].word, st.words[0].level], ["vidE1", 1, "ゆめ", "hard"]);
+  await r.h.run("location.hash='#/embed/review/vidE1';route()");
+  eq("embed review turns embed mode on", await r.h.run("EMBED && REVIEW.queue.length"), 1);
+  await r.h.run("srsGrade(REVIEW.queue[0].id,'good');postToParent({type:'graded',grade:'good',...wordStatus(REVIEW.queue[0])})");
+  const gr = r.posted.map((x) => x[0]).filter((m) => m.type === "graded").pop();
+  eq("embed graded event", gr && [gr.word, gr.grade, gr.level], ["ゆめ", "good", "mid"]);
+
   // not embedded (parent === window): must not post anywhere
   const solo = load({ hash: hashOf(Link.buildTomoniImportUrl(entry, "http://x", "N3")) });
   solo.ctx.postMessage = () => { fails++; console.log("FAIL posted while not embedded"); };

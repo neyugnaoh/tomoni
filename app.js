@@ -859,6 +859,10 @@ function route() {
   const redirect = legacyToBook(h0);
   if (redirect) { location.replace("#" + redirect); return; }   // hashchange re-enters route()
   navTrack();
+  // Embedded in lumina (iframe): no chrome, only the review card / a silent status report.
+  const emb = h0.match(/^\/embed\/(review|status)\/([^/?]+)/);
+  EMBED = !!emb; { const de = document.documentElement; if (de && de.classList) de.classList.toggle("embed", EMBED); }
+  if (emb) return emb[1] === "review" ? renderEmbedReview(decodeURIComponent(emb[2])) : renderEmbedStatus(decodeURIComponent(emb[2]));
   renderSideNav(h0);
   const h = h0;
   let m;
@@ -1501,6 +1505,32 @@ function revealFlipCard(root) {   // root = element holding .rv-card
 }
 
 let REVIEW = null;
+/* ----- embed mode: lumina shows Tomoni's own Review for the words saved from one video ----- */
+let EMBED = false, EMBED_VIDEO = null;
+function postToParent(msg) {
+  try {
+    if (window.parent && window.parent !== window) {
+      let target = "*"; try { if (document.referrer) target = new URL(document.referrer).origin; } catch {}
+      window.parent.postMessage({ app: "tomoni", ...msg }, target);
+    }
+  } catch {}
+}
+function videoIdOf(uri) { const p = window.LifeOSLink && window.LifeOSLink.parseLuminaUri(uri); return p ? p.videoId : null; }
+function videoWords(videoId) { return allWords().filter((w) => vocabSources(w).some((s) => videoIdOf(s.uri) === videoId)); }
+function wordStatus(w) {
+  const p = S.progress[w.id];
+  return { word: w.word, kanji: w.kanji || "", level: p && p.seen ? learnedLevel(p) : "new", last: (p && p.last) || null, box: (p && p.box) || 0, due: (p && p.due) || 0, seen: (p && p.seen) || 0 };
+}
+// Hard words first, then due, then never-seen, then the rest (soonest due first).
+function embedQueue(videoId) {
+  const rank = (w) => { const p = S.progress[w.id]; if (!p || !p.seen) return 2; if (p.last === "again" || p.last === "hard") return 0; return isDue(w.id) ? 1 : 3; };
+  return videoWords(videoId).slice().sort((a, b) => rank(a) - rank(b) || ((S.progress[a.id] || {}).due || 0) - ((S.progress[b.id] || {}).due || 0));
+}
+function renderEmbedReview(videoId) { EMBED_VIDEO = videoId; renderReview(); }
+function renderEmbedStatus(videoId) {
+  app().innerHTML = "";
+  postToParent({ type: "status", videoId, words: videoWords(videoId).map(wordStatus) });
+}
 function reviewSourceHtml() {
   if (!allWords().some((w) => wordKind(w) === "custom")) return "";
   const cur = S.settings.reviewSource || "";
@@ -1530,25 +1560,26 @@ function bindReviewScope() {
 }
 function renderReview() {
   // Fresh queue on entry (or after a finished run).
-  if (!REVIEW || REVIEW.i >= REVIEW.queue.length) {
-    REVIEW = { queue: shuffle(reviewQueue()), i: 0, done: 0, flipped: false };
+  const embKey = EMBED ? EMBED_VIDEO : null;
+  if (!REVIEW || REVIEW.i >= REVIEW.queue.length || (REVIEW.embed || null) !== embKey) {
+    REVIEW = { queue: EMBED ? embedQueue(EMBED_VIDEO) : shuffle(reviewQueue()), i: 0, done: 0, flipped: false, embed: embKey };
   }
   if (!REVIEW.queue.length) {
     app().innerHTML = `${topbarMin(t("reviewTitle"))}
-      <div class="view center">${reviewScopeHtml()}<div class="rv-empty">
+      <div class="view center">${EMBED ? "" : reviewScopeHtml()}<div class="rv-empty">
         <div class="rv-empty-ico">${ICON.maru}</div>
         <div class="rv-empty-txt">${t("nothingDue")}</div>
         <button class="btn btn-ink btn-block btn-lg mt" id="rvHome">OK</button>
       </div></div>`;
-    bindBack("/"); document.getElementById("rvHome").onclick = () => go("/"); bindReviewScope();
+    bindBack("/"); document.getElementById("rvHome").onclick = () => EMBED ? postToParent({ type: "close" }) : go("/"); if (!EMBED) bindReviewScope();
     return;
   }
   const w = REVIEW.queue[REVIEW.i];
   const remaining = REVIEW.queue.length - REVIEW.i;
   app().innerHTML = `${topbarMin(t("reviewTitle"))}
     <div class="view review" id="rvRoot">
-      ${REVIEW.i === 0 ? reviewScopeHtml() : ""}
-      <div class="rv-top"><span class="rv-remaining">${t("dueCount", remaining)}</span><a class="rv-learned-link" href="#/learned">${L3("Từ đã học", "Learned words", "学習済み")} →</a></div>
+      ${REVIEW.i === 0 && !EMBED ? reviewScopeHtml() : ""}
+      <div class="rv-top"><span class="rv-remaining">${EMBED ? `${REVIEW.i + 1} / ${REVIEW.queue.length}` : t("dueCount", remaining)}</span>${EMBED ? "" : `<a class="rv-learned-link" href="#/learned">${L3("Từ đã học", "Learned words", "学習済み")} →</a>`}</div>
       ${frontChipsHtml()}
       ${flipCardHtml(w, "rvCard")}
       <div class="rv-foot rv-stack" id="rvFoot">
@@ -1560,7 +1591,7 @@ function renderReview() {
       </div>
     </div>`;
   bindBack("/");
-  bindReviewScope();
+  if (!EMBED) bindReviewScope();
   const root = document.getElementById("rvRoot");
   const sp = root.querySelector("[data-sound]"); if (sp) sp.onclick = (e) => { e.stopPropagation(); playWord(w); };
   const flip = () => { if (REVIEW.flipped) return; REVIEW.flipped = true; revealFlipCard(root); playWord(w); };
@@ -1571,6 +1602,7 @@ function renderReview() {
   root.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => {
     if (!REVIEW.flipped) return;
     srsGrade(w.id, b.dataset.g); addXp(b.dataset.g === "again" ? 2 : 10);
+    if (EMBED) postToParent({ type: "graded", grade: b.dataset.g, ...wordStatus(w) });
     REVIEW.done++; REVIEW.i++; REVIEW.flipped = false;
     if (REVIEW.i >= REVIEW.queue.length) { registerStudyDay(); renderReviewDone(); } else renderReview();
   });
@@ -1623,7 +1655,8 @@ function renderReviewDone() {
       <div class="rv-empty-txt">${t("reviewDone", n)}</div>
       <button class="btn btn-ink btn-block btn-lg mt" id="rvHome">OK</button>
     </div></div>`;
-  bindBack("/"); document.getElementById("rvHome").onclick = () => { REVIEW = null; go("/"); };
+  bindBack("/"); document.getElementById("rvHome").onclick = () => { REVIEW = null; if (EMBED) postToParent({ type: "close" }); else go("/"); };
+  if (EMBED) postToParent({ type: "done", n });
 }
 
 /* ------------------------------------------------------- VOCAB DETAIL */

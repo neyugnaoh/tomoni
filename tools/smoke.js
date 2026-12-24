@@ -71,7 +71,11 @@ const check = (name, code, pred) => {
   view("book lesson", "routeBook('minna-no-nihongo-shokyu-1','/lesson/14')", ["ltab on", "wordlist"]);
   view("book kanji lesson", "routeBook('minna-no-nihongo-shokyu-1','/lesson/3/kanji')", ["kl-card", "ltabs"]);
   view("book kanji overview", "routeBook('minna-no-nihongo-shokyu-1','/kanji')", ["kll-row"]);
-  view("book exercises tab", "routeBook('minna-no-nihongo-shokyu-1','/lesson/3/exercises')", ["soon", "ltab on"]);
+  view("book exercises tab (none)", "routeBook('minna-no-nihongo-shokyu-1','/lesson/3/exercises')", ["soon", "ltab on", "exImportBtn"]);
+  view("book exercises tab", "routeBook('minna-no-nihongo-shokyu-1','/lesson/1/exercises')", ["ex-row", "/lesson/1/exercise/l01-mondai-1", "exImportBtn"]);
+  view("exercise player", "routeBook('minna-no-nihongo-shokyu-1','/lesson/1/exercise/l01-mondai-1')", ["exAudio", "exRate()", "exDone("]);
+  check("exercise manifest sane", "EXERCISES.map(e=>[e.id,e.lesson,e.file,e.duration])", (l) => l.length > 0 && l.every(([id, lesson, file, d]) => id.startsWith("l" + String(lesson).padStart(2, "0")) && /\.m4a$/.test(file) && d > 0));
+  check("exercise progress toggles", "(()=>{exDone('l01-mondai-1');const a=S.exercises['l01-mondai-1'].done;exDone('l01-mondai-1');return [a,S.exercises['l01-mondai-1'].done]})()", (r) => r[0] === true && r[1] === false);
   view("book grammar tab", "routeBook('minna-no-nihongo-shokyu-1','/lesson/3/grammar')", ["soon"]);
   view("books list", "renderSets()", ["book-card", "/book/minna-no-nihongo-shokyu-1"]);
   view("unknown book -> hub", "routeBook('nope','')", ["next-card"]);

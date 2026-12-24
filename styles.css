@@ -1228,3 +1228,13 @@ html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
 .book-ico { font-family: var(--mincho); font-size: 1.6rem; width: 2.4rem; text-align: center; }
 .book-info { flex: 1; display: flex; flex-direction: column; }
 .book-info small { color: var(--gray); }
+
+/* exercises */
+.ex-list { display: flex; flex-direction: column; gap: .6rem; margin-bottom: 1.2rem; }
+.ex-row { display: flex; align-items: center; gap: .8rem; width: 100%; padding: .85rem 1rem; text-align: left; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; color: var(--ink); font: inherit; cursor: pointer; }
+.ex-info { flex: 1; display: flex; flex-direction: column; } .ex-info small { color: var(--gray); }
+.ex-done { color: var(--indigo); font-weight: 700; min-width: 1rem; }
+.ex-import { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
+.ex-player { text-align: center; display: flex; flex-direction: column; gap: 1rem; }
+.ex-ctl { display: flex; gap: .6rem; justify-content: center; }
+.ex-ctl .btn.on { background: var(--indigo); color: var(--on-accent); }

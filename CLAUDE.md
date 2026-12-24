@@ -58,3 +58,9 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 - Old URLs (`/lessons`, `/lesson/n`, `/learn/n`, `/quiz/n`, `/kanji-lesson/n`, `/vocab`) redirect via `legacyToBook()`; custom sets (no slug) still use the legacy routes.
 - Unchanged: `/word/:id`, `/tag/:t`, `/review`, `/kanji*`. Progress keys stay `setId:lessonNo`.
 - Lesson page tabs (`lessonTabs()`): Từ vựng `/lesson/n` · Kanji `/lesson/n/kanji` · Bài tập `/lesson/n/exercises` · Ngữ pháp `/lesson/n/grammar` (the last two are "coming soon" placeholders). Kanji-by-lesson overview: `/book/<slug>/kanji` (no longer in the Kanji hub).
+
+## Exercises (listening audio)
+- Audio is commercial → **never committed**. `node tools/import-exercises.js [dir]` converts `第N課・問題M.wma` → `exercises-local/lNN-mondai-M.m4a` (gitignored) and regenerates `data/exercises.js` (metadata only, committed).
+- At runtime audio comes from IndexedDB `jl-audio` (user imports the .m4a files in the lesson's Exercises tab, per device) or, on the dev server, from `exercises-local/`. The SW deliberately bypasses `/exercises-local/`.
+- Routes: `/book/<slug>/lesson/n/exercises` (list + import) and `.../exercise/<id>` (player: ±5s, speed, loop, mark done). Progress: `S.exercises`, prefs `S.exPrefs`.
+- Not done yet: transcripts, more exercise kinds beyond 問題 listening.

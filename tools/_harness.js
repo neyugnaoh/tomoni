@@ -41,7 +41,7 @@ function load({ hash = "#/", parent } = {}) {
   vm.createContext(ctx);
 
   // Same load order as index.html (shell scripts only).
-  for (const f of ["reading.js", "lib/lifeos-config.js", "lib/lifeos-link.js", "data/vocab.js", "data/bundled.js", "data/n5-kanji.js", "data/kanji-extra.js", "app.js"]) {
+  for (const f of ["reading.js", "lib/lifeos-config.js", "lib/lifeos-link.js", "data/vocab.js", "data/bundled.js", "data/n5-kanji.js", "data/kanji-extra.js", "data/exercises.js", "app.js"]) {
     try { vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), ctx, { filename: f }); }
     catch (e) { throw new Error(`failed to load ${f}: ${e.message.split("\n")[0]}`); }
   }

@@ -4,12 +4,12 @@
  * - shell:  stale-while-revalidate (fast load, updates next visit)
  * Bump VERSION when you change cached shell files.
  */
-const VERSION = "jl-v59";
+const VERSION = "jl-v60";
 const KVG_CACHE = "jl-kanjivg"; // stroke-order SVGs: immutable, survive version bumps
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./reading.js",
   "./lib/lifeos-config.js", "./lib/lifeos-link.js",
-  "./data/vocab.js", "./data/bundled.js", "./data/n5-kanji.js", "./data/kanji-extra.js",
+  "./data/vocab.js", "./data/bundled.js", "./data/n5-kanji.js", "./data/kanji-extra.js", "./data/exercises.js",
   "./manifest.json", "./icon.svg",
 ];
 
@@ -29,6 +29,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   const sameOrigin = url.origin === location.origin;
+  if (url.pathname.includes("/exercises-local/")) return; // audio: let the browser handle (Range requests), never cache
 
   // KanjiVG stroke SVGs (jsDelivr): cache-first so writing practice works offline after first view.
   if (url.hostname === "cdn.jsdelivr.net" && url.pathname.includes("/KanjiVG/")) {

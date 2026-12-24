@@ -1598,6 +1598,13 @@ function fmtDue(ms) {
   const days = Math.ceil(d / DAY);
   return "+" + days + "d";
 }
+// Conjugation chips (ます · て · た · ない · 辞書) when a word carries `forms`.
+function formsTableHtml(w) {
+  const f = w.forms || {};
+  const order = [["dict", L3("Từ điển", "Dictionary", "辞書形")], ["masu", "ます"], ["te", "て"], ["ta", "た"], ["nai", "ない"]];
+  const cells = order.filter(([k]) => f[k]).map(([k, lbl]) => `<div class="vd-form"><span class="vd-form-k">${lbl}</span><span class="vd-form-v">${esc(f[k])}</span></div>`).join("");
+  return cells ? `<div class="vd-forms">${cells}</div>` : "";
+}
 function renderVocabDetail(id) {
   const w = VOCAB.find((x) => String(x.id) === String(id));
   if (!w) { go(U.lessons()); return; }
@@ -1610,10 +1617,10 @@ function renderVocabDetail(id) {
     : `<span class="vd-jp">${esc(w.word)}</span>`;
   const seg = Array.from({ length: 5 }, (_, i) => `<span class="vd-seg${i < (p.box || 0) ? " on" : ""}"></span>`).join("");
   // Highlight the keyword inside a context sentence (tries exact word/kanji/reading).
-  function highlightKeyword(sentence, word, kanji, reading) {
+  function highlightKeyword(sentence, word, kanji, reading, seenKw) {
     if (!sentence) return "";
     // Build candidates: kanji form, hiragana/katakana form, plain word — longest first.
-    const candidates = [kanji, word, reading].filter(Boolean).sort((a, b) => b.length - a.length);
+    const candidates = [seenKw, kanji, word, reading].filter(Boolean).sort((a, b) => b.length - a.length);
     for (const kw of candidates) {
       const idx = sentence.indexOf(kw);
       if (idx >= 0) {
@@ -1631,12 +1638,14 @@ function renderVocabDetail(id) {
     const vid = parsed && parsed.videoId;
     const thumb = vid ? `https://img.youtube.com/vi/${encodeURIComponent(vid)}/mqdefault.jpg` : null;
     const subHtml = s.context
-      ? highlightKeyword(s.context, w.word, w.kanji, w.reading)
+      ? highlightKeyword(s.context, w.word, w.kanji, w.reading, s.form)
       : "";
+    const formHtml = s.form ? `<div class="vd-src-form"><b>${esc(s.form)}</b>${s.formLabel ? ` · ${esc(s.formLabel)}` : ""}</div>` : "";
     const inner = `
       ${thumb ? `<div class="vd-thumb"><img src="${esc(thumb)}" alt="" loading="lazy"><span class="vd-thumb-t">${(s.t != null) ? fmtClock(s.t) : ""}</span></div>` : ""}
       <div class="vd-src-body">
         <div class="vd-src-title">${esc(s.title || s.label || t("fromVideo"))}</div>
+        ${formHtml}
         ${subHtml ? `<div class="vd-src-sub">${subHtml}</div>` : ""}
         <span class="vd-src-watch">▶ ${t("watchVideo")}</span>
       </div>`;
@@ -1663,6 +1672,7 @@ function renderVocabDetail(id) {
           <button class="icon-btn vd-sound" id="vdSound" aria-label="sound">${ICON.sound}</button>
           <div class="vd-rule"></div>
           ${w.meaning_en ? `<div class="vd-meaning">${esc(w.meaning_en)}</div>` : `<button class="vd-add-meaning" onclick="go('/word-edit/${encodeURIComponent(w.id)}')">＋ ${L3("Thêm nghĩa", "Add a meaning", "意味を追加")}</button>`}
+          ${formsTableHtml(w)}
           ${w.example && w.example.jp ? `<div class="vd-ex"><div class="vd-ex-jp">${esc(w.example.jp)}</div>${w.example.en ? `<div class="vd-ex-en">${esc(w.example.en)}</div>` : ""}</div>` : ""}
         </div>
         <div class="vd-stats">
@@ -3690,13 +3700,41 @@ async function switchSet(id) { SETSREG.active = id; saveSetsReg(); await loadVoc
 // Add a vocab entry handed off from lumina (deep-link #add=...). Accumulates in
 // a dedicated "From Lumina" set. If the word is already there, its details and
 // back-link are refreshed in place instead of adding a duplicate.
+// Dictionary form + group (1 godan / 2 ichidan / 3 suru·kuru) -> {masu,te,ta,nai,dict}.
+// For i-adjectives (group "i-adj") -> {te,ta,nai,dict}. Returns {} when it can't tell.
+const GODAN = { う: ["い", "って", "った", "わ"], く: ["き", "いて", "いた", "か"], ぐ: ["ぎ", "いで", "いだ", "が"], す: ["し", "して", "した", "さ"], つ: ["ち", "って", "った", "た"], ぬ: ["に", "んで", "んだ", "な"], ぶ: ["び", "んで", "んだ", "ば"], む: ["み", "んで", "んだ", "ま"], る: ["り", "って", "った", "ら"] };
+function conjugateVerb(dict, group) {
+  if (!dict) return {};
+  if (group === "i-adj") {
+    if (!/い$/.test(dict)) return {};
+    const st = /(^|.)(いい|良い)$/.test(dict) ? dict.slice(0, -2) + (dict.endsWith("良い") ? "良" : "よ") : dict.slice(0, -1);
+    return { te: st + "くて", ta: st + "かった", nai: st + "くない", dict };
+  }
+  const last = dict.slice(-1), base = dict.slice(0, -1);
+  if (group === 2) return last === "る" ? { masu: base + "ます", te: base + "て", ta: base + "た", nai: base + "ない", dict } : {};
+  if (group === 3) {
+    if (/する$/.test(dict)) return { masu: dict.slice(0, -2) + "します", te: dict.slice(0, -2) + "して", ta: dict.slice(0, -2) + "した", nai: dict.slice(0, -2) + "しない", dict };
+    if (/来る$/.test(dict)) { const b = dict.slice(0, -2); return { masu: b + "来ます", te: b + "来て", ta: b + "来た", nai: b + "来ない", dict }; }
+    if (/くる$/.test(dict)) { const b = dict.slice(0, -2); return { masu: b + "きます", te: b + "きて", ta: b + "きた", nai: b + "こない", dict }; }
+    return {};
+  }
+  if (group === 1) {
+    const r = GODAN[last]; if (!r) return {};
+    if (/(行く|いく)$/.test(dict)) return { masu: base + "きます", te: base + "って", ta: base + "った", nai: base + "かない", dict };
+    if (/(ある|有る)$/.test(dict) && dict.length <= 2) return { masu: base + "ります", te: base + "って", ta: base + "った", nai: "ない", dict };
+    return { masu: base + r[0] + "ます", te: base + r[1], ta: base + r[2], nai: base + r[3] + "ない", dict };
+  }
+  return {};
+}
 async function addVocabFromLink(entry) {
   if (!entry || !entry.word) return null;
   const SET_NAME = "From Lumina";
   const meta = SETSREG.custom.find((s) => s.name === SET_NAME);
   const sameWord = (w) => w.word === entry.word && (w.kanji || "") === (entry.kanji || "");
   const src = entry.source || null;
-  const fresh = { ...entry, sources: src ? [src] : [] };
+  // Verbs/adjectives from Lumina arrive as the dictionary form + group: build the forms table.
+  const gen = (entry.group || entry.pos === "i-adj") ? conjugateVerb(entry.word, entry.pos === "i-adj" ? "i-adj" : entry.group) : {};
+  const fresh = { ...entry, forms: Object.keys(entry.forms || {}).length ? entry.forms : gen, sources: src ? [src] : [] };
   let setId, wordId, dup = false;
   if (meta) {
     const set = (await idbGet(meta.id).catch(() => null)) || { id: meta.id, name: SET_NAME, words: [] };
@@ -3705,6 +3743,8 @@ async function addVocabFromLink(entry) {
       existing.sources = mergeSources(existing, src);
       delete existing.source;
       if (!existing.reading && entry.reading) existing.reading = entry.reading;
+      if (!Object.keys(existing.forms || {}).length && Object.keys(gen).length) existing.forms = gen;
+      if (!existing.group && entry.group) existing.group = entry.group;
       if (!existing.meaning_en && entry.meaning_en) existing.meaning_en = entry.meaning_en;
       if ((!existing.example || !existing.example.jp) && entry.example && entry.example.jp) existing.example = entry.example;
       dup = true;

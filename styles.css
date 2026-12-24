@@ -680,6 +680,11 @@ ruby rt { font-family: var(--mincho); font-size: .62em; color: var(--gray); lett
 .vd-sound .ico { width: 1.45rem; height: 1.45rem; }
 .vd-rule { height: 1px; background: var(--line-soft); margin: 1.2rem -1.3rem; }
 .vd-meaning { font-size: 1.25rem; font-weight: 600; color: var(--ink); }
+.vd-forms { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; margin-top: .9rem; }
+.vd-form { display: flex; flex-direction: column; align-items: center; min-width: 3.6rem; padding: .35rem .6rem; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--paper); }
+.vd-form-k { font-size: .66rem; color: var(--gray); letter-spacing: .04em; }
+.vd-form-v { font-family: var(--mincho); font-size: .95rem; color: var(--ink); }
+.vd-src-form { font-size: .78rem; color: var(--indigo); margin: .15rem 0; }
 .vd-ex { margin-top: .9rem; background: var(--paper); border: 1px solid var(--line-soft); border-radius: 12px; padding: .8rem .9rem; }
 .vd-ex-jp { font-family: var(--mincho); font-size: 1.05rem; }
 .vd-ex-en { color: var(--gray); font-size: .88rem; margin-top: .3rem; }

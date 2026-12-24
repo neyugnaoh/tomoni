@@ -33,6 +33,13 @@ const hashOf = (url) => "#" + url.split("#")[1];
   const d = r.posted[0] && r.posted[0][0];
   eq("del ack", d && { op: d.op, n: d.n, ok: d.ok }, { op: "del", n: "N2", ok: true });
 
+  // verb: dictionary form + group → Tomoni builds the forms table; the seen form rides on the source
+  const verb = Link.buildVocabFromLumina({ word: "食べる", reading: "たべる", meaning_en: "to eat", videoId: "abc", t: 9, videoTitle: "T", exampleJp: "昨日ケーキを食べました。", seenForm: "食べました", formLabel: "ます形(過去)", group: 2, pos: "verb" });
+  eq("verb entry carries group + seen form", [verb.group, verb.source.form, verb.source.formLabel], [2, "食べました", "ます形(過去)"]);
+  r = await boot(hashOf(Link.buildTomoniImportUrl(verb, "http://x", "N4")));
+  const saved = await r.h.run("(async()=>{const set=await idbGet(SETSREG.custom.find(s=>s.name==='From Lumina').id);return set.words.find(w=>w.word==='食べる')})()");
+  eq("verb forms generated on import", saved && [saved.forms.te, saved.forms.nai, saved.sources[0].form], ["食べて", "食べない", "食べました"]);
+
   // not embedded (parent === window): must not post anywhere
   const solo = load({ hash: hashOf(Link.buildTomoniImportUrl(entry, "http://x", "N3")) });
   solo.ctx.postMessage = () => { fails++; console.log("FAIL posted while not embedded"); };

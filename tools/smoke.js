@@ -98,7 +98,7 @@ const check = (name, code, pred) => {
   check("anki: whole session terminates", "(()=>{startAnki({type:'lesson',lesson:1});let n=0;while(AK.queue.length&&n++<500)ankiGrade(n<25?(n%3===0?'again':n%3===1?'good':'hard'):'good');return AK.queue.length})()", (r) => r === 0);
   view("anki result", "renderAnkiDone()", ["retryBtn", "choiceBtn"]);
   view("lesson page offers both tests", "renderIntro(1)", ["testBtn", "choiceBtn"]);
-  view("choice test still works", "routeBook('minna-no-nihongo-shokyu-1','/lesson/1/choice')", ["choice", "session"]);
+  view("choice test still works", "routeBook('minna-no-nihongo-shokyu-1','/lesson/1/choice')", ["session", "qArea"]);
   check("quiz/choice urls", "[U.quiz(3),U.choice(3),legacyToBook('/choice/3')]", (r) => r[0].endsWith("/lesson/3/quiz") && r[1].endsWith("/lesson/3/choice") && r[2].endsWith("/lesson/3/choice"));
   console.log(fails ? `\n${fails} FAILED` : "\nall passed");
   process.exit(fails ? 1 : 0);

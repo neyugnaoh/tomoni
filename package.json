@@ -1,0 +1,13 @@
+{
+  "name": "tomoni",
+  "private": true,
+  "description": "Tomoni — static, local-first Japanese vocab PWA. No dependencies; package.json only holds task shortcuts.",
+  "scripts": {
+    "serve": "python3 -m http.server 8000",
+    "test": "node tools/test-all.js",
+    "test:smoke": "node tools/smoke.js",
+    "test:handoff": "node tools/test-handoff.js",
+    "import-exercises": "node tools/import-exercises.js",
+    "hooks": "sh tools/install-hooks.sh"
+  }
+}

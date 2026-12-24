@@ -1292,3 +1292,41 @@ html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
   .hf-ico { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 10px; background: color-mix(in srgb, var(--indigo) 14%, var(--card)); font-family: var(--mincho); font-size: 1.25rem; margin-bottom: .7rem; }
 }
 @media (min-width: 900px) and (max-width: 1099px) { .hub-hero { grid-template-columns: 1fr; } .hf-grid { grid-template-columns: 1fr 1fr; } }
+
+/* ============================================ desktop fixes from the page audit (≥900px) */
+.ex-player .big { font-family: var(--mincho); font-size: 1.8rem; font-weight: 700; }
+.ex-nav { display: flex; justify-content: space-between; gap: .6rem; }
+.kbd-hint { display: none; }
+.soon .btn { margin-top: 1rem; }
+.sets-view .section-head, .ex-import { text-align: left; }
+@media (min-width: 900px) {
+  .kbd-hint { display: block; }
+  .ex-import .btn { width: auto; align-self: flex-start; padding-inline: 1.4rem; }
+  .soon + .ex-import .btn { align-self: center; }
+
+  /* kanji pages (.page-wrap had no width limit → touched the sidebar and overflowed) */
+  .page-wrap { max-width: 1000px; margin: 0 auto; width: 100%; }
+  .page-wrap > .topbar-min { max-width: none; }
+  .page-body { padding: 1.2rem 1.8rem 3rem; }
+  .kd-page { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2.4rem; align-items: start; }
+  .kd-page > * { grid-column: 1; }
+  .kd-page .kd-stroke { grid-column: 2; grid-row: 1 / span 4; border: none; position: sticky; top: 4.5rem; }
+  .kd-page .kd-examples { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; column-gap: 2rem; }
+  .kd-page .kd-examples .kd-section-title { grid-column: 1 / -1; }
+  .kd-example { gap: .8rem; }
+
+  /* word detail without video sources: card | stats */
+  .vd:not(.vd-wide) { max-width: 860px; }
+  .vd:not(.vd-wide) .vd-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1.4rem; align-items: start; }
+
+  /* lesson path → tile grid instead of a 25-screen winding column */
+  .lesson-col.winding { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 1.4rem 1rem; justify-items: center; --wave: 0px; }
+  .lesson-col.winding .lcell { transform: none; }
+
+  /* learn / quiz: keep card, actions and answers together instead of pinned to opposite ends */
+  .session .q-area { justify-content: flex-start; padding-top: 1.5rem; }
+  .lfc-wrap { max-width: 460px; margin: 0 auto; }
+  .session .choices { margin-top: 1.6rem; }
+  .session .type-input { margin-top: 1.6rem; }
+}
+@media (min-width: 900px) { .book-list { grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); } }

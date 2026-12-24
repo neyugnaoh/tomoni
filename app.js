@@ -1000,20 +1000,21 @@ function renderLessons() {
   let col = core.map((no, i) => lcell(no, { label: `${t("lesson")} ${no}` }, i)).join("");
   if (BY_LESSON[0]?.length) col += lcell(0, { label: t("extra") }, core.length);
   // Header reflects the ACTIVE set + the lessons actually shown (not a fixed label).
-  const shownLessons = core.length + (BY_LESSON[0]?.length ? 1 : 0);
+  const shownLessons = core.length;
+  const bk = bookBySet(activeSetId()), shownName = bk ? bk.title : activeSetName();
 
   const tagRow = TAGS.map((tag) => {
     const n = BY_TAG[tag].length;
     return `<button class="tag-pill" data-tag="${esc(tag)}">${esc(tag)}<span class="tag-count">${n}</span></button>`;
   }).join("");
-  app().innerHTML = `${topbarMin(activeSetName(), "/books")}
+  app().innerHTML = `${topbarMin(shownName, "/books")}
     <div class="view">
       <button class="btn btn-ink btn-block practice" id="practiceBtn">
         ${ICON.practice}
         <span class="p-txt"><b>${t("practice")}</b><small>${dueTotal ? t("practiceSub", dueTotal) : t("practiceNone")}</small></span>
       </button>
       ${bookPrefix() ? `<button class="kh-lesson-entry" onclick="go('${U.kanjiAll()}')"><span class="kh-le-icon">漢</span><div class="kh-le-text"><div class="kh-le-title">${L3("Kanji theo bài", "Kanji by lesson", "課ごとの漢字")}</div></div></button>` : ""}
-      <div class="section-head">${t("coreLessons", esc(activeSetName()), shownLessons)}</div>
+      <div class="section-head">${t("coreLessons", esc(shownName), shownLessons)}</div>
       <div class="lesson-col winding">${col}</div>
       ${TAGS.length ? `<div class="section-head">${t("byTag")}</div><div class="tag-row">${tagRow}</div>` : ""}
     </div>`;
@@ -1044,7 +1045,7 @@ function renderSets() {
       <span class="wrt-row-arrow">›</span></button>`;
   }).join("");
   const bookSetIds = new Set(BOOKS.map((b) => b.setId));
-  const list = rows.filter((s) => AUTHOR_MODE || !bookSetIds.has(s.id)).map((s) => `
+  const list = rows.filter((s) => !bookSetIds.has(s.id)).map((s) => `
     <div class="set-row ${s.id === active ? "active" : ""}">
       <button class="set-pick" data-id="${s.id}">
         <span class="set-mark">${s.id === active ? ICON.maru : ""}</span>
@@ -1063,7 +1064,7 @@ function renderSets() {
         <button class="btn btn-ink-outline btn-block" id="expJson">${ICON.download}${t("exportJson")}</button>
       </div>` : "";
   app().innerHTML = `${topbarMin(t("sets"))}
-    <div class="view">
+    <div class="view sets-view">
       ${bookCards ? `<div class="section-head">${L3("Sách", "Books", "教材")}</div><div class="book-list">${bookCards}</div>` : ""}
       ${list ? `<div class="section-head">${L3("Bộ từ của tôi", "My sets", "マイセット")}</div><div class="set-list">${list}</div>` : ""}
       ${authoring}
@@ -1413,7 +1414,7 @@ let REVIEW = null;
 function reviewScopeHtml() {
   const nos = LESSONS.filter((n) => n >= 1); if (nos.length < 2) return "";
   const sc = S.settings.reviewScope;
-  return `<div class="tf-row rv-scope"><button class="tf-all ${!sc ? "tf-active" : ""}" data-scope="all">${L3("Tất cả", "All", "全部")}</button>${nos.map((n) => `<button class="tf-pill ${!sc || sc.includes(n) ? "tf-active" : ""}" data-scope="${n}">L${n}</button>`).join("")}</div>`;
+  return `<div class="tf-row rv-scope"><button class="tf-all ${!sc ? "tf-active" : ""}" data-scope="all">${L3("Tất cả", "All", "全部")}</button>${nos.map((n) => `<button class="tf-pill ${sc && sc.includes(n) ? "tf-active" : ""}" data-scope="${n}">L${n}</button>`).join("")}</div>`;
 }
 function bindReviewScope() {
   const nos = LESSONS.filter((n) => n >= 1);
@@ -1421,7 +1422,7 @@ function bindReviewScope() {
     const v = b.dataset.scope;
     if (v === "all") S.settings.reviewScope = null;
     else {
-      const cur = new Set(S.settings.reviewScope || nos); const n = Number(v);
+      const cur = new Set(S.settings.reviewScope || []); const n = Number(v);
       cur.has(n) ? cur.delete(n) : cur.add(n);
       S.settings.reviewScope = cur.size === nos.length || cur.size === 0 ? null : [...cur].sort((a, b) => a - b);
     }
@@ -1625,7 +1626,7 @@ function renderVocabDetail(id) {
   // Async: find this word in other sets and inject the "Also in" section.
   (async () => {
     const ownerSet = await findWordSet(id);
-    const refs = await findCrossRefs(w.word, w.kanji, w.reading, ownerSet && ownerSet.setId);
+    const refs = await findCrossRefs(w.word, w.kanji, w.reading, ownerSet ? ownerSet.setId : activeSetId());
     if (!refs.length) return;
     const container = document.getElementById("vd-also-in");
     if (!container) return;
@@ -1835,6 +1836,8 @@ function renderExercise(no, id) {
   const e = exById(id);
   if (!e) return renderLessonExercises(no);
   const pr = exPrefs();
+  const sib = exForLesson(no), at = sib.findIndex((x) => x.id === id), prevEx = sib[at - 1], nextEx = sib[at + 1];
+  const nav = sib.length > 1 ? `<div class="ex-nav">${prevEx ? `<button class="btn btn-ink-outline" onclick="go('${U.exercise(no, prevEx.id)}')">‹ ${esc(prevEx.title)}</button>` : "<span></span>"}${nextEx ? `<button class="btn btn-ink-outline" onclick="go('${U.exercise(no, nextEx.id)}')">${esc(nextEx.title)} ›</button>` : "<span></span>"}</div>` : "";
   app().innerHTML = `${topbarMin(`${t("lesson")} ${no} · ${e.title}`, U.exercises(no))}
     <div class="view ex-player">
       <div class="big">${esc(e.title)}</div>
@@ -1848,6 +1851,8 @@ function renderExercise(no, id) {
         <button class="btn btn-ink-outline" onclick="exSkip(5)">+5s</button>
       </div>
       <button class="btn btn-ink btn-block" id="exDoneBtn" onclick="exDone('${e.id}')">${exState(e.id).done ? "✓ " + L3("Đã xong", "Done", "完了") : L3("Đánh dấu đã xong", "Mark as done", "完了にする")}</button>
+      ${nav}
+      <small class="muted kbd-hint">${L3("Phím tắt: Space phát/dừng · ←/→ tua 5s", "Keys: Space play/pause · ←/→ seek 5s", "キー: Space 再生/停止 · ←/→ 5秒移動")}</small>
     </div>`;
   exAudioUrl(e).then((url) => {
     const a = document.getElementById("exAudio"), miss = document.getElementById("exMissing");
@@ -1857,6 +1862,23 @@ function renderExercise(no, id) {
     a.onplay = () => { const st = exState(e.id); if (!a._counted) { a._counted = true; st.plays++; save(); } };
   }).catch(() => {});
 }
+/* Keyboard shortcuts: learn (Space flip · ←/→ · S sound), quiz (1–9 choose · Enter continue), exercise player. */
+if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const tg = (e.target && e.target.tagName || "").toLowerCase();
+  if (tg === "input" || tg === "textarea" || tg === "select") return;
+  const k = e.key, activate = k === " " || k === "Enter";
+  if (activate && tg === "button") return;                // let the focused button handle it
+  const press = (sel) => { const el = document.querySelector(sel); if (el && !el.disabled) { e.preventDefault(); el.click(); return true; } return false; };
+  if (document.getElementById("lfc")) {                   // learn
+    if (activate) press("#lfc"); else if (k === "ArrowRight") press("#nextBtn"); else if (k === "ArrowLeft") press("#prevBtn"); else if (k === "s" || k === "S") press("#sp");
+  } else if (document.getElementById("contBtn")) { if (activate) press("#contBtn"); }   // quiz feedback
+  else if (document.querySelector(".choice") && /^[1-9]$/.test(k)) press(`.choice[data-i="${Number(k) - 1}"]`);
+  else if (document.getElementById("exAudio")) {          // exercise player
+    const a = document.getElementById("exAudio");
+    if (k === " ") { e.preventDefault(); a.paused ? a.play() : a.pause(); } else if (k === "ArrowLeft") exSkip(-5); else if (k === "ArrowRight") exSkip(5);
+  }
+});
 function exSkip(d) { const a = document.getElementById("exAudio"); if (a) a.currentTime = Math.max(0, a.currentTime + d); }
 function exRate() {
   const pr = exPrefs(), rates = [0.75, 1, 1.25]; pr.rate = rates[(rates.indexOf(pr.rate) + 1) % rates.length]; save();
@@ -1982,7 +2004,7 @@ function renderTagIntro(tag, _scrollTop) {
     <div class="tf-row">
       <button class="tf-all ${!on ? "tf-active" : ""}" id="tfAll">All</button>
       ${lessonNos.map(n => {
-        const active = on ? on.has(n) : true;
+        const active = on ? on.has(n) : false;
         const cnt = all.filter(w => w.lesson === n).length;
         return `<button class="tf-pill ${active ? "tf-active" : ""}" data-lesson="${n}">L${n}<span class="tf-cnt">${cnt}</span></button>`;
       }).join("")}
@@ -2024,10 +2046,10 @@ function renderTagIntro(tag, _scrollTop) {
   app().querySelectorAll(".tf-pill").forEach(btn => {
     btn.onclick = () => {
       const n = Number(btn.dataset.lesson);
-      const cur = TAG_FILTER.on ? new Set(TAG_FILTER.on) : new Set(lessonNos);
+      const cur = TAG_FILTER.on ? new Set(TAG_FILTER.on) : new Set();   // "All" → first tap selects just this lesson
       if (cur.has(n)) { cur.delete(n); } else { cur.add(n); }
       // If all lessons selected, collapse back to null (All)
-      TAG_FILTER.on = cur.size === lessonNos.length ? null : cur.size === 0 ? new Set([n]) : cur;
+      TAG_FILTER.on = cur.size === lessonNos.length || cur.size === 0 ? null : cur;
       saveTagFilter(tag);
       renderTagIntro(tag, app().scrollTop);
     };
@@ -2214,7 +2236,7 @@ function renderKanjiDetail(char) {
   ).slice(0, 6);
 
   const exHtml = examples.length ? `
-    <div class="kd-section">
+    <div class="kd-section kd-examples">
       <div class="kd-section-title">例 Examples</div>
       ${examples.map(w => `
         <div class="kd-example" onclick="go('/word/${encodeURIComponent(w.id)}')">
@@ -2231,7 +2253,7 @@ function renderKanjiDetail(char) {
   document.getElementById("app").innerHTML = `
     <div class="page-wrap">
       ${topbarMin(char, groupKey ? `/kanji-group/${encodeURIComponent(groupKey)}` : "/kanji")}
-      <div class="page-body">
+      <div class="page-body kd-page">
         <div class="kd-hero">
           <div class="kd-big-char">${char}</div>
           <div class="kd-meanings">${k.meanings.join(", ")}</div>
@@ -2241,7 +2263,7 @@ function renderKanjiDetail(char) {
           ${onHtml}
           ${kunHtml}
         </div>
-        <div class="kd-section">
+        <div class="kd-section kd-stroke">
           <div class="kd-section-title">筆順 Stroke order</div>
           <div class="kd-stroke-wrap" id="kdGuide">
             <div class="kd-stroke-loading">Loading…</div>
@@ -2437,6 +2459,7 @@ function renderWriteIntro() {
   const sortedLessons = [...groups.keys()].sort((a, b) => a - b);
 
   function lessonLabel(n) {
+    if (n === 0) return t("extra");
     if (LANG === "ja") return `第${n}課`;
     if (LANG === "en") return `Lesson ${n}`;
     return `Bài ${n}`;

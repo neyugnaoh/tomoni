@@ -74,3 +74,4 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 - Shortcuts in `package.json` (no deps): `npm test`, `npm run serve` (:8000), `npm run import-exercises`, `npm run hooks`.
 - `node tools/test-all.js` runs everything (syntax, `smoke.js`, `test-handoff.js`). Add new test scripts to `CHECKS` there.
 - `.githooks/pre-push` runs it before every push and aborts on failure. Enable once per clone: `sh tools/install-hooks.sh`. Skip once: `git push --no-verify`.
+- Desktop keyboard shortcuts (one global `keydown` handler near `exSkip`): learn = Space flip · ←/→ · S sound; quiz = 1–9 choose · Enter continue; exercise player = Space play/pause · ←/→ seek.

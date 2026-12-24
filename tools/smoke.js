@@ -84,6 +84,9 @@ const check = (name, code, pred) => {
   check("grammar page map", "(()=>{const g=BOOKS[0].grammar;return [g.page(1),g.page(5),g.page(8),g.page(25)]})()", (r) => r.join() === "29,53,71,173");
   view("books list", "renderSets()", ["book-card", "/book/minna-no-nihongo-shokyu-1"]);
   view("unknown book -> hub", "routeBook('nope','')", ["next-card"]);
+  // Audit fixes
+  check("tag filter: pills inactive when 'All'", "TAG_FILTER={tag:null,on:null};LRN=null;renderTagIntro(TAGS.find(t=>new Set(BY_TAG[t].map(w=>w.lesson)).size>1));document.getElementById('app').innerHTML", (html) => /tf-all tf-active/.test(html) && !/tf-pill tf-active/.test(html));
+  check("exercise player has prev/next", "(()=>{routeBook('minna-no-nihongo-shokyu-1','/lesson/1/exercise/l01-mondai-2');return document.getElementById('app').innerHTML})()", (html) => html.includes("l01-mondai-1") && html.includes("l01-mondai-3"));
   console.log(fails ? `\n${fails} FAILED` : "\nall passed");
   process.exit(fails ? 1 : 0);
 })();

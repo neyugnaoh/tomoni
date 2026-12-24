@@ -947,6 +947,7 @@ function hubNext() {
   const acts = [];
   const due = reviewQueue().length;
   if (due) acts.push({ ico: "復", title: L3(`Ôn ${due} từ đến hạn`, `Review ${due} due words`, `${due}語を復習`), sub: "", run: () => go("/review") });
+  if (Object.keys(S.progress).length > 20 && Date.now() - (S.settings.lastBackup || 0) > 30 * DAY) acts.push({ ico: "保", title: L3("Sao lưu dữ liệu học", "Back up your progress", "学習データをバックアップ"), sub: S.settings.lastBackup ? "" : L3("Chưa sao lưu lần nào", "Never backed up", "未バックアップ"), run: () => go("/settings") });
   const core = LESSONS.filter((n) => n >= 1);
   const cur = S.lastLesson && BY_LESSON[S.lastLesson] ? S.lastLesson : core.find((n) => lessonMastery(n) < 100) || core[0];
   if (cur != null && BY_LESSON[cur]) {
@@ -3728,6 +3729,7 @@ function renderSettings() {
           </div>
           <div class="muted" style="font-size:.74rem;margin-top:.5rem">${t("ttsHelp")}</div>
         </div>` : ""}
+        ${backupSettingsHtml()}
         <div class="row"><div><div class="r-label">${t("reset")}</div><div class="r-sub">${t("resetSub")}</div></div><button class="btn btn-ink-outline" id="resetBtn">${ICON.practice}</button></div>
       </div>
       <div class="center muted mt" style="font-size:.78rem">${VOCAB.length} ${t("words")} · ${LESSONS.filter((n) => n >= 1).length} ${t("lesson")}</div>
@@ -3746,7 +3748,196 @@ function renderSettings() {
   if (az) az.onchange = () => { S.settings.azVoice = az.value; ttsCache.clear(); save(); };
   const tTest = document.getElementById("ttsTest");
   if (tTest) tTest.onclick = async () => { const ok = await remoteTTS("こんにちは。よんひゃくにじゅうごえん。"); toast(ok ? t("ttsOk") : t("ttsErr")); if (!ok) speakLocal("こんにちは"); };
+  bindBackupSettings();
   document.getElementById("resetBtn").onclick = () => { if (confirm(t("resetConfirm"))) { S = DEFAULT_STATE(); LANG = "vi"; S.settings.lang = "vi"; save(); go("/"); } };
+}
+
+/* ===================================================== BACKUP & RESTORE
+ * One .json holding everything that is NOT shipped with the app: state `S` (progress, kanji,
+ * lesson crowns, stats, settings), the sets registry and the custom sets (incl. "From Lumina").
+ * Commercial audio / PDF are never included. Merge is idempotent: restoring the same file
+ * twice changes nothing, and words are matched by wordKey (word|kanji) so nothing is duplicated. */
+const BACKUP_FORMAT = "tomoni-backup";
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const newerProg = (a, b) => (b.lastAt || 0) > (a.lastAt || 0) || (!a.lastAt && !b.lastAt && (b.seen || 0) > (a.seen || 0));   // is b newer than a?
+async function snapshotLocal() {
+  const sets = {};
+  for (const m of SETSREG.custom) { const st = await idbGet(m.id).catch(() => null); if (st) sets[m.id] = st; }
+  return { state: S, registry: SETSREG, sets };
+}
+async function buildBackup() {
+  const snap = await snapshotLocal();
+  return { format: BACKUP_FORMAT, version: 1, createdAt: new Date().toISOString(), state: snap.state, registry: snap.registry, sets: snap.sets };
+}
+async function exportBackup() {
+  const b = await buildBackup();
+  S.settings.lastBackup = Date.now(); b.state = { ...b.state, settings: { ...b.state.settings, lastBackup: S.settings.lastBackup } };
+  downloadBlob(new Blob([JSON.stringify(b)], { type: "application/json" }), `tomoni-backup-${todayStr()}.json`);
+  save();
+}
+function validateBackup(b) {
+  if (!b || b.format !== BACKUP_FORMAT) return L3("Đây không phải file sao lưu của Tomoni.", "This is not a Tomoni backup file.", "Tomoniのバックアップではありません。");
+  if (b.version > 1) return L3("File sao lưu mới hơn phiên bản app này.", "This backup is newer than this app.", "このアプリより新しいバックアップです。");
+  if (!b.state || typeof b.state.progress !== "object" || !b.registry) return L3("File sao lưu thiếu dữ liệu.", "The backup is missing data.", "バックアップのデータが不足しています。");
+  return null;
+}
+function backupSummary(b) {
+  const sets = Object.values(b.sets || {});
+  return { sets: sets.length, words: sets.reduce((n, st) => n + (st.words || []).length, 0), progress: Object.keys(b.state.progress || {}).length, kanji: Object.keys(b.state.kanji || {}).length, days: Object.keys((b.state.stats || {}).history || {}).length, createdAt: b.createdAt || "" };
+}
+// Fold word `bw` into `ex` (same wordKey): union of video sources, fill what `ex` lacks. Returns true if ex changed.
+function mergeWordInto(ex, bw) {
+  const before = JSON.stringify(ex);
+  const srcs = vocabSources(ex).slice();
+  for (const sr of vocabSources(bw)) if (!srcs.some((x) => x.uri === sr.uri)) srcs.push(sr);
+  if (srcs.length) { ex.sources = srcs; delete ex.source; }
+  for (const k of ["reading", "meaning_en", "picture", "romaji"]) if (!ex[k] && bw[k]) ex[k] = bw[k];
+  if ((!ex.example || !ex.example.jp) && bw.example && bw.example.jp) ex.example = bw.example;
+  if (!Object.keys(ex.forms || {}).length && Object.keys(bw.forms || {}).length) ex.forms = bw.forms;
+  if (!ex.group && bw.group) ex.group = bw.group;
+  return JSON.stringify(ex) !== before;
+}
+// Collapse words with the same wordKey inside one list. removed = { droppedId: keptId }.
+function dedupeWords(words) {
+  const keep = new Map(), removed = {}, out = [];
+  for (const w of words) {
+    const k = wordKey(w), ex = keep.get(k);
+    if (!ex) { keep.set(k, w); out.push(w); } else { mergeWordInto(ex, w); removed[w.id] = ex.id; }
+  }
+  return { words: out, removed };
+}
+// Move progress / history from dropped ids to the id that was kept.
+function remapState(st, map) {
+  const ids = Object.keys(map); if (!ids.length) return;
+  for (const rid of ids) {
+    const kid = map[rid], rp = st.progress[rid]; if (!rp) continue;
+    if (!st.progress[kid] || newerProg(st.progress[kid], rp)) st.progress[kid] = rp;
+    delete st.progress[rid];
+  }
+  const fix = (arr) => [...new Set((arr || []).map((i) => (map[i] != null ? map[i] : i)))];
+  for (const d of Object.values((st.stats || {}).history || {})) { if (d.added) d.added = fix(d.added); if (d.reviewed) d.reviewed = fix(d.reviewed); }
+}
+function mergeBackup(local, bk) {
+  const rep = { newSets: 0, newWords: 0, updatedWords: 0, progress: 0, dupMerged: 0 };
+  const st = clone(local.state), reg = clone(local.registry), sets = clone(local.sets);
+  reg.custom ||= []; reg.hiddenBundled ||= [];
+  const taken = new Set(); for (const x of Object.values(sets)) for (const w of x.words || []) taken.add(String(w.id));
+  const idMap = {}, dropped = {};
+  for (const bm of (bk.registry.custom || [])) {
+    const bs = (bk.sets || {})[bm.id]; if (!bs) continue;
+    let lm = reg.custom.find((m) => m.id === bm.id) || reg.custom.find((m) => m.name === bm.name), target;
+    if (lm) target = sets[lm.id] || (sets[lm.id] = { id: lm.id, name: lm.name, words: [] });
+    else { lm = clone(bm); reg.custom.push(lm); target = sets[bm.id] = { id: bm.id, name: bs.name || bm.name, words: [] }; rep.newSets++; }
+    const byKey = new Map(target.words.map((w) => [wordKey(w), w]));
+    let seq = 0;
+    for (const bw of bs.words || []) {
+      const ex = byKey.get(wordKey(bw));
+      if (ex) { idMap[bw.id] = ex.id; if (mergeWordInto(ex, bw)) rep.updatedWords++; continue; }
+      const copy = clone(bw);
+      if (taken.has(String(copy.id))) { do { copy.id = Date.now() * 1000 + (seq++); } while (taken.has(String(copy.id))); }
+      taken.add(String(copy.id)); idMap[bw.id] = copy.id; target.words.push(copy); byKey.set(wordKey(copy), copy); rep.newWords++;
+    }
+    const dd = dedupeWords(target.words); target.words = dd.words; Object.assign(dropped, dd.removed); rep.dupMerged += Object.keys(dd.removed).length;
+    lm.count = target.words.length; lm.lessons = new Set(target.words.map((w) => w.lesson)).size;
+  }
+  const lid = (id) => (idMap[id] != null ? idMap[id] : id);
+  const b = bk.state;
+  // progress: newest review wins; ids follow the word the backup entry was merged into
+  for (const [bid, bp] of Object.entries(b.progress || {})) {
+    const id = lid(bid), cur = st.progress[id];
+    if (!cur || newerProg(cur, bp)) { if (!cur || JSON.stringify(cur) !== JSON.stringify(bp)) rep.progress++; st.progress[id] = bp; }
+  }
+  for (const [ch, bp] of Object.entries(b.kanji || {})) { const cur = st.kanji[ch]; if (!cur || ((bp.ok || 0) + (bp.bad || 0)) > ((cur.ok || 0) + (cur.bad || 0))) st.kanji[ch] = bp; }
+  for (const [k, bl] of Object.entries(b.lessons || {})) {
+    const cur = st.lessons[k]; if (!cur) { st.lessons[k] = bl; continue; }
+    cur.crown = Math.max(cur.crown || 0, bl.crown || 0); cur.bestAccuracy = Math.max(cur.bestAccuracy || 0, bl.bestAccuracy || 0); cur.passed = !!(cur.passed || bl.passed);
+  }
+  const bs = b.stats || {}; st.stats ||= {};
+  st.stats.xp = Math.max(st.stats.xp || 0, bs.xp || 0);
+  if ((bs.lastStudied || "") > (st.stats.lastStudied || "")) { st.stats.lastStudied = bs.lastStudied; st.stats.streak = bs.streak || 0; }
+  st.stats.history ||= {};
+  for (const [day, bd] of Object.entries(bs.history || {})) {
+    const d = (st.stats.history[day] ||= { added: [], reviewed: [] });
+    d.added = [...new Set([...(d.added || []), ...(bd.added || []).map(lid)])]; d.reviewed = [...new Set([...(d.reviewed || []), ...(bd.reviewed || []).map(lid)])];
+  }
+  for (const [k, be] of Object.entries(b.exercises || {})) { const cur = (st.exercises ||= {})[k]; st.exercises[k] = cur ? { ...cur, done: !!(cur.done || be.done), plays: Math.max(cur.plays || 0, be.plays || 0) } : be; }
+  remapState(st, dropped);
+  return { state: st, registry: reg, sets, report: rep };
+}
+function replaceWithBackup(local, bk) {
+  const reg = { active: bk.registry.active || null, custom: clone(bk.registry.custom || []), hiddenBundled: clone(bk.registry.hiddenBundled || []) };
+  return { state: clone(bk.state), registry: reg, sets: clone(bk.sets || {}), report: backupSummary(bk) };
+}
+async function applyRestore(bk, mode) {
+  const local = await snapshotLocal();
+  const res = mode === "replace" ? replaceWithBackup(local, bk) : mergeBackup(local, bk);
+  S = Object.assign(DEFAULT_STATE(), res.state); save();
+  SETSREG = res.registry; saveSetsReg();
+  for (const id of Object.keys(res.sets)) await idbPut(id, res.sets[id]);
+  for (const m of local.registry.custom) if (!res.sets[m.id]) await idbDel(m.id).catch(() => {});
+  await loadVocab();
+  return res.report;
+}
+// Duplicate check: same word+kanji inside a set. Custom-set duplicates can be merged; the
+// bundled book is read-only and repeats some words across lessons on purpose (shown for info).
+async function findDuplicates() {
+  const groups = (words) => { const m = new Map(); for (const w of words) { const k = wordKey(w); (m.get(k) || m.set(k, []).get(k)).push(w); } return [...m.values()].filter((a) => a.length > 1); };
+  const custom = [], book = [], keysBook = new Set(), keysCustom = new Set();
+  for (const b of bundledSets()) { for (const g of groups(b.words || [])) book.push({ set: b.name, words: g }); (b.words || []).forEach((w) => keysBook.add(wordKey(w))); }
+  for (const m of SETSREG.custom) { const st = await idbGet(m.id).catch(() => null); if (!st) continue; for (const g of groups(st.words || [])) custom.push({ set: m.name, setId: m.id, words: g }); (st.words || []).forEach((w) => keysCustom.add(wordKey(w))); }
+  const cross = [...keysCustom].filter((k) => keysBook.has(k)).length;
+  return { custom, book, cross };
+}
+async function mergeCustomDuplicates() {
+  const local = await snapshotLocal(); const st = clone(local.state); let n = 0; const sets = clone(local.sets); const dropped = {};
+  for (const m of local.registry.custom) { const x = sets[m.id]; if (!x) continue; const dd = dedupeWords(x.words || []); if (Object.keys(dd.removed).length) { x.words = dd.words; Object.assign(dropped, dd.removed); n += Object.keys(dd.removed).length; } }
+  if (!n) return 0;
+  remapState(st, dropped);
+  S = Object.assign(DEFAULT_STATE(), st); save();
+  for (const m of SETSREG.custom) if (sets[m.id]) { await idbPut(m.id, sets[m.id]); m.count = sets[m.id].words.length; }
+  saveSetsReg(); await loadVocab();
+  return n;
+}
+function backupSettingsHtml() {
+  const lb = S.settings.lastBackup;
+  const last = lb ? new Date(lb).toLocaleDateString() : L3("chưa có", "never", "なし");
+  return `<div class="bk-box"><div class="r-label">${L3("Sao lưu & khôi phục", "Backup & restore", "バックアップと復元")}</div>
+    <div class="r-sub">${L3("Tiến độ học, kanji, nhật ký và các bộ từ tự thêm (cả từ Lumina) trong một file .json. Âm thanh/PDF không nằm trong file.", "Progress, kanji, journal and your own sets (incl. Lumina words) in one .json. Audio/PDF are not included.", "学習の進捗・漢字・日誌・自作セット(Lumina含む)を1つの.jsonに。音声/PDFは含みません。")} · ${L3("Lần gần nhất", "Last backup", "前回")}: ${esc(last)}</div>
+    <div class="bk-actions">
+      <button class="btn btn-ink" id="bkExport">${ICON.download}${L3("Sao lưu", "Back up", "バックアップ")}</button>
+      <button class="btn btn-ink-outline" id="bkImport">${L3("Khôi phục…", "Restore…", "復元…")}</button>
+      <button class="btn btn-ink-outline" id="bkDup">${L3("Kiểm tra từ trùng", "Check duplicates", "重複チェック")}</button>
+      <input type="file" id="bkFile" accept=".json,application/json" style="display:none">
+    </div><div id="bkOut"></div></div>`;
+}
+function bindBackupSettings() {
+  const out = document.getElementById("bkOut"); if (!out) return;
+  document.getElementById("bkExport").onclick = async () => { try { await exportBackup(); toast(L3("Đã tải file sao lưu", "Backup downloaded", "バックアップを保存しました")); renderSettings(); } catch (e) { toast(String(e.message || e)); } };
+  const file = document.getElementById("bkFile");
+  document.getElementById("bkImport").onclick = () => file.click();
+  file.onchange = async () => {
+    const f = file.files && file.files[0]; if (!f) return;
+    let bk; try { bk = JSON.parse(await f.text()); } catch { out.innerHTML = `<div class="bk-msg bad">${L3("Không đọc được file.", "Cannot read this file.", "ファイルを読めません。")}</div>`; return; }
+    const bad = validateBackup(bk); if (bad) { out.innerHTML = `<div class="bk-msg bad">${esc(bad)}</div>`; return; }
+    const sm = backupSummary(bk);
+    out.innerHTML = `<div class="bk-msg"><b>${L3("Trong file", "In this file", "ファイルの内容")}</b>: ${sm.sets} ${L3("bộ từ", "sets", "セット")} · ${sm.words} ${t("words")} · ${sm.progress} ${L3("từ có tiến độ", "words with progress", "進捗のある語")} · ${sm.kanji} kanji · ${sm.days} ${L3("ngày học", "study days", "学習日")}${sm.createdAt ? ` · ${esc(sm.createdAt.slice(0, 10))}` : ""}
+      <div class="bk-actions"><button class="btn btn-ink" id="bkMerge">${L3("Gộp (khuyên dùng)", "Merge (recommended)", "統合(推奨)")}</button><button class="btn btn-ink-outline" id="bkReplace">${L3("Thay thế tất cả", "Replace everything", "すべて置換")}</button></div>
+      <div class="muted" style="font-size:.76rem">${L3("Gộp giữ lần ôn mới hơn của từng từ và không tạo từ trùng. Thay thế ghi đè toàn bộ dữ liệu hiện có.", "Merge keeps the newer review of each word and never creates duplicates. Replace overwrites all current data.", "統合は各語の新しい復習を残し重複を作りません。置換は現在のデータをすべて上書きします。")}</div></div>`;
+    const done = (rep, mode) => { toast(mode === "replace" ? L3("Đã khôi phục", "Restored", "復元しました") : L3(`Đã gộp: +${rep.newWords} từ mới, ${rep.progress} tiến độ`, `Merged: +${rep.newWords} new words, ${rep.progress} progress updates`, `統合: 新規${rep.newWords}語, 進捗${rep.progress}件`)); renderSettings(); };
+    document.getElementById("bkMerge").onclick = async () => { try { done(await applyRestore(bk, "merge"), "merge"); } catch (e) { toast(String(e.message || e)); } };
+    document.getElementById("bkReplace").onclick = async () => { if (!confirm(L3("Thay thế TOÀN BỘ dữ liệu hiện có bằng file này?", "Replace ALL current data with this file?", "現在のデータをすべてこのファイルで置き換えますか?"))) return; try { done(await applyRestore(bk, "replace"), "replace"); } catch (e) { toast(String(e.message || e)); } };
+  };
+  document.getElementById("bkDup").onclick = async () => {
+    const d = await findDuplicates();
+    const ex = (g) => esc(g.words[0].kanji || g.words[0].word) + " <span class=\"muted\">(" + g.words.map((w) => (w.lesson ? "L" + w.lesson : esc(g.set))).join(", ") + ")</span>";
+    out.innerHTML = `<div class="bk-msg">
+      <div>${L3("Bộ tự thêm / Lumina", "Your sets / Lumina", "自作・Lumina")}: <b>${d.custom.length}</b> ${L3("nhóm trùng", "duplicate groups", "重複グループ")}${d.custom.length ? ` — ${d.custom.slice(0, 8).map(ex).join(" · ")}` : " ✓"}</div>
+      ${d.custom.length ? `<div class="bk-actions"><button class="btn btn-ink" id="bkMergeDup">${L3("Gộp các từ trùng", "Merge these duplicates", "重複を統合")}</button></div>` : ""}
+      <div>${L3("Sách (chỉ xem — một số từ lặp lại giữa các bài trong chính giáo trình)", "Book (read-only — some words genuinely repeat across lessons)", "教材(閲覧のみ)")}: <b>${d.book.length}</b> ${L3("nhóm", "groups", "グループ")}</div>
+      <div>${L3("Từ có ở cả sách và bộ tự thêm", "Words in both the book and your sets", "教材と自作の両方にある語")}: <b>${d.cross}</b> <span class="muted">${L3("(dùng chung một lịch ôn, không bị ôn lặp)", "(share one review schedule, never reviewed twice)", "(同じ復習スケジュールを共有)")}</span></div></div>`;
+    const mb = document.getElementById("bkMergeDup");
+    if (mb) mb.onclick = async () => { const n = await mergeCustomDuplicates(); toast(L3(`Đã gộp ${n} từ trùng`, `Merged ${n} duplicates`, `${n}件を統合`)); renderSettings(); };
+  };
 }
 
 /* ---------------------------------------------------------------------- boot */

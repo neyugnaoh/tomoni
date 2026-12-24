@@ -40,6 +40,13 @@ const hashOf = (url) => "#" + url.split("#")[1];
   const saved = await r.h.run("(async()=>{const set=await idbGet(SETSREG.custom.find(s=>s.name==='From Lumina').id);return set.words.find(w=>w.word==='食べる')})()");
   eq("verb forms generated on import", saved && [saved.forms.te, saved.forms.nai, saved.sources[0].form], ["食べて", "食べない", "食べました"]);
 
+  // backup → restore: round-trips the Lumina set, and merging the same file twice never duplicates
+  r = await boot(hashOf(Link.buildTomoniImportUrl(verb, "http://x", "N5")));
+  const bkOut = await r.h.run("(async()=>{const b=JSON.parse(JSON.stringify(await buildBackup()));S.progress.keepme={box:3,due:1,seen:1,lastAt:1};const w1=(await idbGet(b.registry.custom[0].id)).words.length;await applyRestore(b,'merge');await applyRestore(b,'merge');const st=await idbGet(SETSREG.custom[0].id);return JSON.stringify([b.format,b.version,w1,st.words.length,SETSREG.custom.length,!!S.progress.keepme])})()");
+  eq("backup merge twice keeps one copy", JSON.parse(bkOut || "[]"), ["tomoni-backup", 1, 1, 1, 1, true]);
+  const rep = await r.h.run("(async()=>{const b=JSON.parse(JSON.stringify(await buildBackup()));await applyRestore(b,'replace');const st=await idbGet(SETSREG.custom[0].id);return st.words[0].forms.te})()");
+  eq("backup replace restores the words with their forms", rep, "食べて");
+
   // embed mode: status for a video's words, then a graded event from the embedded review
   r = await boot("#/embed/status/vidE1");
   await r.h.run("ALLW=[{id:'ze1',lesson:0,word:'ゆめ',kanji:'夢',reading:'ゆめ',meaning_en:'dream',tags:[],sources:[{app:'lumina',uri:'lumina://video/vidE1?t=5',label:'x'}]}];WORD_SET=new Map([['ze1',{kind:'custom',setName:'From Lumina'}]]);S.progress.ze1={box:1,due:0,seen:1,correct:0,wrong:1,last:'hard'};renderEmbedStatus('vidE1')");

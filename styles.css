@@ -1423,3 +1423,12 @@ html.embed #sidenav, html.embed .topbar-min, html.embed .dash { display: none !i
 html.embed #app { margin-left: 0; }
 html.embed .view { padding: .5rem .8rem .8rem; max-width: 100%; }
 html.embed .rv-card { height: clamp(220px, calc(100dvh - 230px), 400px); }
+
+/* backup & restore (settings) */
+.bk-box { padding: .9rem 0; border-top: 1px solid var(--line-soft); }
+.bk-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0; }
+.bk-actions .btn { flex: 1 1 auto; }
+.bk-msg { margin-top: .6rem; padding: .7rem .8rem; background: var(--paper); border: 1px solid var(--line-soft); border-radius: 12px; font-size: .86rem; line-height: 1.5; }
+.bk-msg.bad { color: #9a3a26; }
+.bk-box .r-label { font-weight: 600; font-size: 1.02rem; }
+.bk-box .r-sub { font-size: .8rem; color: var(--gray); margin-top: .15rem; line-height: 1.45; }

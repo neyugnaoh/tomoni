@@ -84,3 +84,8 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 - `allWords()` = every word of every set (active set first; `ALLW`/`WORD_SET` cached by `loadAllWords()` in `loadVocab`). `allDue()`/`reviewQueue()` use it, so Review mixes book + Lumina/custom words; chips filter by source (`S.settings.reviewSource` = `book|custom`) and lesson (`reviewScope`). The same word in two sets (`wordKey` = word|kanji) is one card and `srsGrade` copies the schedule to its twins. `srsGrade` also records `p.last` (again|hard|good|easy).
 - `/learned` (`renderLearned`): every word with progress, grouped by word, filters source + level (Khó = last again/hard, Dễ = box ≥ 4).
 - Embed mode for lumina's iframe: `#/embed/review/<videoId>` and `#/embed/status/<videoId>` (`EMBED`, `html.embed` hides all chrome). Protocol in `../shared/README.md`. Test: `tools/test-handoff.js`.
+
+## Backup & restore (Settings)
+- `buildBackup()` → one `.json` (`format:"tomoni-backup"`, `version:1`): `S`, `SETSREG`, custom sets from IndexedDB. Audio/PDF are never included (commercial).
+- `applyRestore(bk, "merge"|"replace")`. **Merge** (`mergeBackup`, pure + tested) matches words by `wordKey` (word|kanji), unions `sources`, keeps the newest review per word (`lastAt`), max of kanji/crowns/xp, union of history; idempotent. **Replace** overwrites everything. `findDuplicates()` / `mergeCustomDuplicates()` power "Check duplicates" (the bundled book is read-only and repeats some words across lessons on purpose).
+- Home nudges a backup after 30 days (`S.settings.lastBackup`).

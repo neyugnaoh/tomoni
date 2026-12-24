@@ -718,7 +718,10 @@ function toast(msg) { const el = document.getElementById("toast"); el.textConten
 // Custom sets have no slug and keep the legacy routes (/lessons, /lesson/n ...).
 // Add a book here when its data is bundled (see data/bundled.js).
 const BOOKS = [
-  { slug: "minna-no-nihongo-shokyu-1", setId: "bundled-minna-no-nihongo---vietnamese", title: "Minna no Nihongo 初級 I" },
+  { slug: "minna-no-nihongo-shokyu-1", setId: "bundled-minna-no-nihongo---vietnamese", title: "Minna no Nihongo 初級 I",
+    // Grammar-notes PDF (commercial → local only, see Exercises section). Lesson n starts at PDF page 23+6n
+    // (checked against the scan: l1=p29, l5=p53, l8=p71, l25=p173). Lessons 1–25 only.
+    grammar: { file: "grammar-1.pdf", lessons: [1, 25], page: (n) => 23 + 6 * n } },
 ];
 const bookBySlug = (slug) => BOOKS.find((b) => b.slug === slug);
 const bookBySet = (setId) => BOOKS.find((b) => b.setId === setId);
@@ -768,7 +771,7 @@ async function routeBook(slug, rest) {
   if (rest === "/kanji") return renderKanjiLessons();
   if ((m = rest.match(/^\/lesson\/(-?\d+)\/exercises$/))) return renderLessonExercises(parseInt(m[1], 10));
   if ((m = rest.match(/^\/lesson\/(-?\d+)\/exercise\/([a-z0-9-]+)$/))) return renderExercise(parseInt(m[1], 10), m[2]);
-  if ((m = rest.match(/^\/lesson\/(-?\d+)\/grammar$/))) return renderLessonSoon(parseInt(m[1], 10), "grammar");
+  if ((m = rest.match(/^\/lesson\/(-?\d+)\/grammar$/))) return renderLessonGrammar(parseInt(m[1], 10));
   if ((m = rest.match(/^\/lesson\/(-?\d+)$/))) return renderIntro(parseInt(m[1], 10));
   if ((m = rest.match(/^\/lesson\/(-?\d+)\/learn$/))) return renderLearn(parseInt(m[1], 10));
   if ((m = rest.match(/^\/lesson\/(-?\d+)\/quiz$/))) return startQuiz({ type: "lesson", lesson: parseInt(m[1], 10) });
@@ -1867,7 +1870,47 @@ function exLoop() {
 }
 function exDone(id) { const st = exState(id); st.done = !st.done; save(); const b = document.getElementById("exDoneBtn"); if (b) b.textContent = st.done ? "✓ " + L3("Đã xong", "Done", "完了") : L3("Đánh dấu đã xong", "Mark as done", "完了にする"); }
 
-/* Grammar tab — placeholder until the grammar PDF is turned into lesson notes. */
+/* Grammar tab — opens the user's own grammar PDF (imported per device) at this lesson's first page. */
+function bookGrammar(no) {
+  const b = bookBySet(activeSetId()), g = b && b.grammar;
+  return g && no >= g.lessons[0] && no <= g.lessons[1] ? g : null;
+}
+async function grammarUrl(g, no) {
+  try { const b = await audioGet(g.file); if (b) return URL.createObjectURL(b) + "#page=" + g.page(no); } catch {}
+  try { if (typeof fetch === "function") { const r = await fetch("exercises-local/" + g.file, { method: "HEAD" }); if (r.ok) return "exercises-local/" + g.file + "#page=" + g.page(no); } } catch {}
+  return null;
+}
+function renderLessonGrammar(no) {
+  const g = bookGrammar(no);
+  if (!g) return renderLessonSoon(no, "grammar");
+  app().innerHTML = `${topbarMin(`${t("lesson")} ${no}`, U.lessons())}
+    <div class="view">${lessonTabs(no, "grammar")}
+      <div class="soon"><div class="soon-ico">文</div>
+        <b>${L3("Giải thích ngữ pháp", "Grammar notes", "文法解説")} · ${L3("Bài", "Lesson", "第")} ${no}</b>
+        <p class="muted">${L3(`Mở sách PDF của bạn ở trang ${g.page(no)}.`, `Opens your PDF at page ${g.page(no)}.`, `お手持ちのPDFの${g.page(no)}ページを開きます。`)}</p>
+        <button class="btn btn-ink btn-lg" id="gOpenBtn">${L3("Mở PDF", "Open PDF", "PDFを開く")}</button>
+        <p class="muted" id="gMissing" style="display:none">${L3("Chưa có PDF trên máy này — hãy nhập bên dưới.", "The PDF isn't on this device yet — import it below.", "PDFがまだありません。下から取り込んでください。")}</p>
+      </div>
+      <div class="ex-import">
+        <input type="file" id="gFile" accept="application/pdf,.pdf" style="display:none">
+        <button class="btn btn-ink-outline btn-block" id="gImportBtn">${L3("Nhập file PDF ngữ pháp vào máy này", "Import the grammar PDF to this device", "文法PDFをこの端末に取り込む")}</button>
+        <small class="muted">${L3("Sách có bản quyền nên không nằm trong app; file chỉ lưu cục bộ trên thiết bị.", "The book is copyrighted, so it is not shipped with the app; the file is stored locally on this device.", "著作物のためアプリには含まれず、この端末内にのみ保存されます。")}</small>
+      </div>
+    </div>`;
+  document.getElementById("gOpenBtn").onclick = async () => {
+    const url = await grammarUrl(g, no);
+    if (!url) { const m = document.getElementById("gMissing"); if (m) m.style.display = ""; return; }
+    window.open(url, "_blank");
+  };
+  document.getElementById("gImportBtn").onclick = () => document.getElementById("gFile").click();
+  document.getElementById("gFile").onchange = async (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    try { await audioPut(g.file, f); toast(L3("Đã nhập PDF", "PDF imported", "PDFを取り込みました")); const m = document.getElementById("gMissing"); if (m) m.style.display = "none"; }
+    catch { toast(L3("Không lưu được file", "Could not store file", "保存できません")); }
+  };
+}
+
+/* Placeholder for tabs without content. */
 function renderLessonSoon(no, kind) {
   const isEx = kind === "exercises";
   app().innerHTML = `${topbarMin(`${t("lesson")} ${no}`, U.lessons())}

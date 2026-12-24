@@ -79,7 +79,9 @@ const check = (name, code, pred) => {
   view("exercise player", "routeBook('minna-no-nihongo-shokyu-1','/lesson/1/exercise/l01-mondai-1')", ["exAudio", "exRate()", "exDone("]);
   check("exercise manifest sane", "EXERCISES.map(e=>[e.id,e.lesson,e.file,e.duration])", (l) => l.length > 0 && l.every(([id, lesson, file, d]) => id.startsWith("l" + String(lesson).padStart(2, "0")) && /\.m4a$/.test(file) && d > 0));
   check("exercise progress toggles", "(()=>{exDone('l01-mondai-1');const a=S.exercises['l01-mondai-1'].done;exDone('l01-mondai-1');return [a,S.exercises['l01-mondai-1'].done]})()", (r) => r[0] === true && r[1] === false);
-  view("book grammar tab", "routeBook('minna-no-nihongo-shokyu-1','/lesson/3/grammar')", ["soon"]);
+  view("book grammar tab", "routeBook('minna-no-nihongo-shokyu-1','/lesson/3/grammar')", ["gOpenBtn", "41"]);
+  view("book grammar tab (no notes)", "routeBook('minna-no-nihongo-shokyu-1','/lesson/30/grammar')", ["soon"]);
+  check("grammar page map", "(()=>{const g=BOOKS[0].grammar;return [g.page(1),g.page(5),g.page(8),g.page(25)]})()", (r) => r.join() === "29,53,71,173");
   view("books list", "renderSets()", ["book-card", "/book/minna-no-nihongo-shokyu-1"]);
   view("unknown book -> hub", "routeBook('nope','')", ["next-card"]);
   console.log(fails ? `\n${fails} FAILED` : "\nall passed");

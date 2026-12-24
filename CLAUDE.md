@@ -63,7 +63,8 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 - Audio is commercial → **never committed**. `node tools/import-exercises.js [dir]` converts `第N課・問題M.wma` → `exercises-local/lNN-mondai-M.m4a` (gitignored) and regenerates `data/exercises.js` (metadata only, committed).
 - At runtime audio comes from IndexedDB `jl-audio` (user imports the .m4a files in the lesson's Exercises tab, per device) or, on the dev server, from `exercises-local/`. The SW deliberately bypasses `/exercises-local/`.
 - Routes: `/book/<slug>/lesson/n/exercises` (list + import) and `.../exercise/<id>` (player: ±5s, speed, loop, mark done). Progress: `S.exercises`, prefs `S.exPrefs`.
-- Not done yet: transcripts, more exercise kinds beyond 問題 listening.
+- Grammar tab: opens the user's grammar PDF (`BOOKS[].grammar`; imported per device into the same IndexedDB, or `exercises-local/grammar-1.pdf` on the dev server) at PDF page `23+6n` for lessons 1–25. The importer copies the PDF into `exercises-local/` too.
+- Not done yet: transcripts, more exercise kinds beyond 問題 listening, grammar for lessons 26+.
 
 ## Desktop shell
 - ≥900px: fixed left sidebar (`#sidenav`, `renderSideNav()` runs in `route()`), `--maxw` 860px, 2-column lists, and the hub becomes a showcase (`.hub-hero`, `.hub-features`; both `display:none` on phones). Phones keep the single column + a Home button in `topbarMin`.

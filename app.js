@@ -1967,7 +1967,7 @@ function renderIntro(no) {
       <div class="sub">${t("wordsN", ws.length)} · ${t("learnFirst")}</div>
       <div style="display:flex;gap:.7rem">
         <button class="btn btn-ink btn-block btn-lg" id="learnBtn">${t("learn")}</button>
-        <button class="btn btn-ink-outline btn-block btn-lg" id="testBtn">${L3("Ôn kiểu Anki", "Anki review", "Anki式復習")}</button>
+        <button class="btn btn-ink-outline btn-block btn-lg" id="testBtn">${L3("Ôn tập", "Review", "復習")}</button>
       </div>
       <button class="btn-link" id="choiceBtn">${L3("Hoặc làm bài trắc nghiệm", "Or take the multiple-choice test", "選択式テストにする")}</button>
       <div class="section-head" style="text-align:left;margin-left:.1rem">${t("reviewWords")}</div>
@@ -2025,7 +2025,7 @@ function renderTagIntro(tag, _scrollTop) {
       <div class="big">${esc(tag)}</div>
       ${filterRow}
       <div class="sub tf-sub">${t("wordsN", ws.length)}${on ? ` · ${on.size} lesson${on.size > 1 ? "s" : ""}` : ""}</div>
-      <button class="btn btn-ink btn-block btn-lg" id="testBtn" ${ws.length < 1 ? "disabled" : ""}>${L3("Ôn kiểu Anki", "Anki review", "Anki式復習")}</button>
+      <button class="btn btn-ink btn-block btn-lg" id="testBtn" ${ws.length < 1 ? "disabled" : ""}>${L3("Ôn tập", "Review", "復習")}</button>
       <button class="btn-link" id="choiceBtn" ${ws.length < 2 ? "disabled" : ""}>${L3("Hoặc làm bài trắc nghiệm", "Or take the multiple-choice test", "選択式テストにする")}</button>
       <div class="section-head" style="text-align:left;margin-left:.1rem">${t("reviewWords")}</div>
       <div class="wordlist">${list}</div>
@@ -2141,7 +2141,7 @@ function renderLearnDone(no) {
     <div class="view result">
       <div class="enso">${ENSO}</div>
       <div class="big">${t("learnDone")}</div>
-      <button class="btn btn-ink btn-block btn-lg" id="testBtn">${L3("Ôn kiểu Anki", "Anki review", "Anki式復習")}</button>
+      <button class="btn btn-ink btn-block btn-lg" id="testBtn">${L3("Ôn tập", "Review", "復習")}</button>
       <button class="btn-link" id="choiceBtn">${L3("Hoặc làm bài trắc nghiệm", "Or take the multiple-choice test", "選択式テストにする")}</button>
       <button class="btn btn-block mt" id="homeBtn">${t("backHome")}</button>
     </div>`;

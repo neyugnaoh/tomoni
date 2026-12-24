@@ -21,6 +21,8 @@ const check = (name, code, pred) => {
 
 (async () => {
   await h.tick();
+  check("verb lemma links Minna and Lumina forms", "wordKey({word:'\u958b\u3051\u308b',reading:'\u3042\u3051\u308b'})===wordKey(VOCAB.find(w=>w.word==='\u3042\u3051\u307e\u3059'))", (v) => v === true);
+  check("examples: furigana markup renders and stale furi is ignored", "exHtml({jp:'\u98df\u3079\u308b',furi:'\u98df[\u305f]\u3079\u308b'}).includes('<rt>')&&!exHtml({jp:'\u98f2\u3080',furi:'\u98df[\u305f]\u3079\u308b'}).includes('<rt>')", (v) => v === true);
   check("vocab loaded", 'typeof VOCAB !== "undefined" && VOCAB.length', (n) => n > 500);
   view("hub", "renderHub()", ["next-card", "Kanji", "hub-hero", "hf-card", "hh-tile"]);
   view("side nav", "renderSideNav('/books');document.getElementById('sidenav').innerHTML", []);

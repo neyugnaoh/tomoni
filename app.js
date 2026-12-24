@@ -298,7 +298,30 @@ async function loadAllWords() {
 function allWords() { const act = new Set(VOCAB.map((w) => w.id)); return VOCAB.concat(ALLW.filter((w) => !act.has(w.id))); }
 function wordKind(w) { const m = WORD_SET.get(w.id); return m ? m.kind : (bundledById(activeSetId()) ? "book" : "custom"); }
 function wordSetName(w) { const m = WORD_SET.get(w.id); return m ? m.setName : ""; }
-const wordKey = (w) => w.word + "|" + (w.kanji || "");
+/* Canonical identity of a word, so the same word links across sets and across forms:
+ * Minna stores verbs as ます-forms (あけます / 開けます) while Lumina saves the dictionary form
+ * (開ける, reading あける). lemmaOf() reduces both to { kana: "あける", kanji: "開ける" }. */
+const KANJI_RE = /[\u4e00-\u9fff々]/;
+const KANA_ONLY = /^[\u3040-\u30ffー]+$/;
+function lemmaOf(w) {
+  const word = w.word || "", kanji = w.kanji || "";
+  const dict = w.forms && w.forms.dict;
+  if (/ます$/.test(word) && dict && KANA_ONLY.test(dict) && dict !== word) {
+    let k = "";
+    if (kanji && /ます$/.test(kanji)) {                       // 開けます + あけます/あける -> 開ける
+      const ks = kanji.slice(0, -2), ws = word.slice(0, -2);
+      let t = 0; while (t < ks.length && t < ws.length && ks[ks.length - 1 - t] === ws[ws.length - 1 - t] && !KANJI_RE.test(ks[ks.length - 1 - t])) t++;
+      const head = ws.slice(0, ws.length - t);                // kana covering the kanji part, e.g. "あ"
+      k = dict.startsWith(head) ? ks.slice(0, ks.length - t) + dict.slice(head.length) : "";
+    }
+    return { kana: dict, kanji: k };
+  }
+  const kana = KANA_ONLY.test(word) ? word : (KANA_ONLY.test(w.reading || "") ? w.reading : word);
+  return { kana, kanji: kanji || (KANJI_RE.test(word) ? word : "") };
+}
+const wordKey = (w) => { const l = lemmaOf(w); return l.kana + "|" + l.kanji; };
+// Same word, tolerant of one side having no kanji form (used for "also in" links, not for sharing schedules).
+function sameLemma(a, b) { const x = lemmaOf(a), y = lemmaOf(b); return x.kana === y.kana && (!x.kanji || !y.kanji || x.kanji === y.kanji); }
 function twinIds(id) {
   const me = allWords().find((w) => String(w.id) === String(id)); if (!me) return [];
   const k = wordKey(me);
@@ -1308,6 +1331,19 @@ function fileToDataUrl(file, max) {
 
 // A word may be linked from several videos. Normalize to an array (supports the
 // old single `source` and the new `sources` array).
+/* Example sentences carry optional furigana in `example.furi`, written Anki-style: 昨日[きのう]、友達[ともだち]と… .
+ * It is only used while it still matches `example.jp` (edit the sentence and it silently falls back to plain text). */
+function furiMarkup(f) { return esc(f).replace(/([\u4e00-\u9fff々]+)\[([^\]]+)\]/g, "<ruby>$1<rt>$2</rt></ruby>"); }
+function exHtml(ex) {
+  if (!ex || !ex.jp) return "";
+  return ex.furi && ex.furi.replace(/\[[^\]]*\]/g, "") === ex.jp ? furiMarkup(ex.furi) : esc(ex.jp);
+}
+// Video sources of a word plus those of the same word saved elsewhere (e.g. Lumina 開ける for Minna あけます).
+function allSources(w) {
+  const out = vocabSources(w).slice(), k = wordKey(w);
+  for (const o of allWords()) if (o.id !== w.id && wordKey(o) === k) for (const sr of vocabSources(o)) if (!out.some((x) => x.uri === sr.uri)) out.push(sr);
+  return out;
+}
 function vocabSources(w) {
   if (w && Array.isArray(w.sources) && w.sources.length) return w.sources;
   return (w && w.source) ? [w.source] : [];
@@ -1494,7 +1530,7 @@ function flipCardHtml(w, id) {
         <div class="rv-back">
           <div class="rv-reading">${esc(w.reading || "")}${w.romaji ? ` · ${esc(w.romaji)}` : ""}</div>
           <div class="rv-meaning">${esc(w.meaning_en || "")}</div>
-          ${w.example && w.example.jp ? `<div class="rv-ex">${esc(w.example.jp)}</div>` : ""}
+          ${w.example && w.example.jp ? `<div class="rv-ex">${exHtml(w.example)}</div>` : ""}
           <button class="icon-btn rv-sound" data-sound aria-label="sound">${ICON.sound}</button>
         </div>
       </div>
@@ -1666,9 +1702,11 @@ function fmtClock(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s 
 // Search bundled + custom sets for a word matching word/kanji/reading (excluding
 // the word's own set so we don't self-reference). Returns an array of matches:
 // [{ setName, setId, word, bundled }]
-async function findCrossRefs(word, kanji, reading, excludeId) {
+async function findCrossRefs(me, excludeId) {
   const matches = [];
+  const { word, kanji, reading } = me;
   const hit = (w) =>
+    sameLemma(me, w) ||
     (w.word && (w.word === word || w.word === kanji || w.word === reading)) ||
     (w.kanji && w.kanji !== "" && (w.kanji === word || w.kanji === kanji)) ||
     (w.reading && w.reading === reading && reading);
@@ -1720,7 +1758,7 @@ function renderVocabDetail(id) {
   if (!w) { go(U.lessons()); return; }
   const p = S.progress[w.id] || { box: 0, seen: 0, correct: 0, wrong: 0, due: 0 };
   const acc = (p.correct + p.wrong) ? Math.round((p.correct / (p.correct + p.wrong)) * 100) : null;
-  const srcs = vocabSources(w);
+  const srcs = allSources(w);
   const hasK = w.kanji && w.kanji !== w.word && w.kanji !== w.reading;
   const wordHtml = hasK
     ? `<ruby class="vd-jp">${esc(w.kanji)}<rt>${esc(w.reading || "")}</rt></ruby>`
@@ -1783,7 +1821,7 @@ function renderVocabDetail(id) {
           <div class="vd-rule"></div>
           ${w.meaning_en ? `<div class="vd-meaning">${esc(w.meaning_en)}</div>` : `<button class="vd-add-meaning" onclick="go('/word-edit/${encodeURIComponent(w.id)}')">＋ ${L3("Thêm nghĩa", "Add a meaning", "意味を追加")}</button>`}
           ${formsTableHtml(w)}
-          ${w.example && w.example.jp ? `<div class="vd-ex"><div class="vd-ex-jp">${esc(w.example.jp)}</div>${w.example.en ? `<div class="vd-ex-en">${esc(w.example.en)}</div>` : ""}</div>` : ""}
+          ${w.example && w.example.jp ? `<div class="vd-ex"><div class="vd-ex-jp">${exHtml(w.example)}</div>${w.example.en ? `<div class="vd-ex-en">${esc(w.example.en)}</div>` : ""}</div>` : ""}
         </div>
         <div class="vd-stats">
           <div class="vd-stat"><span class="vd-v">${p.box || 0}<small>/5</small></span><span class="vd-k">${t("levelLabel")}</span><span class="vd-bar">${seg}</span></div>
@@ -1802,7 +1840,7 @@ function renderVocabDetail(id) {
   // Async: find this word in other sets and inject the "Also in" section.
   (async () => {
     const ownerSet = await findWordSet(id);
-    const refs = await findCrossRefs(w.word, w.kanji, w.reading, ownerSet ? ownerSet.setId : activeSetId());
+    const refs = await findCrossRefs(w, ownerSet ? ownerSet.setId : activeSetId());
     if (!refs.length) return;
     const container = document.getElementById("vd-also-in");
     if (!container) return;
@@ -2261,7 +2299,7 @@ function renderLearn(no) {
               ${w.picture ? `<img class="learn-pic" src="${esc(picSrc(w.picture))}" alt="">` : ""}
               <div class="lfc-reading">${esc(w.reading || w.word)}</div>
               <div class="lfc-meaning">${esc(w.meaning_en)}</div>
-              ${w.example && w.example.jp ? `<div class="lfc-ex">${esc(w.example.jp)}</div>` : ""}
+              ${w.example && w.example.jp ? `<div class="lfc-ex">${exHtml(w.example)}</div>` : ""}
               <button class="icon-btn lfc-sound" id="spBack" aria-label="sound">${ICON.sound}</button>
             </div>
           </div>
@@ -2737,7 +2775,7 @@ function renderWriteSession() {
         </div>
 
         <!-- Example sentence — always shown below canvas -->
-        ${w.example && w.example.jp ? `<div class="wrt-reveal-ex">${esc(w.example.jp)}</div>` : ""}
+        ${w.example && w.example.jp ? `<div class="wrt-reveal-ex">${exHtml(w.example)}</div>` : ""}
 
         <!-- Clear button always visible; grade buttons appear after all strokes -->
         <div class="wrt-actions hidden" id="wrtActWatch">

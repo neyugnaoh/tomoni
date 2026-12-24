@@ -1432,3 +1432,8 @@ html.embed .rv-card { height: clamp(220px, calc(100dvh - 230px), 400px); }
 .bk-msg.bad { color: #9a3a26; }
 .bk-box .r-label { font-weight: 600; font-size: 1.02rem; }
 .bk-box .r-sub { font-size: .8rem; color: var(--gray); margin-top: .15rem; line-height: 1.45; }
+
+/* furigana inside example sentences */
+.rv-ex ruby, .lfc-ex ruby, .vd-ex-jp ruby, .wrt-reveal-ex ruby { ruby-position: over; }
+.rv-ex rt, .lfc-ex rt, .vd-ex-jp rt, .wrt-reveal-ex rt { font-size: .55em; color: var(--gray); letter-spacing: 0; }
+.rv-ex, .lfc-ex, .vd-ex-jp, .wrt-reveal-ex { line-height: 2; }

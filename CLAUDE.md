@@ -41,7 +41,7 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
    `wrtStart*` — these must remain on `window` (matters if you ever split into modules).
 4. State is one object `S` in localStorage key `jl-state-v1`; kanji progress is `S.kanji`
    (Leitner boxes). Changing its shape needs a migration in the state loader.
-5. The whole Vietnamese set (lessons 1–25) was checked against the textbook PDF vocab pages: every list incl. 練習C / 会話 / proper names, with the book's own Vietnamese (usage notes kept). Lesson 9 had been a copy of lesson 8's adjectives and was rebuilt. Lessons 15–25 also carry an original example sentence per word (written by us); lessons 1–14 still have none. Old word ids changed or vanished where words moved, so progress on those words reset; pictures were kept where the word matched. Words legitimately repeat across lessons (30 groups) and share one review schedule (`wordKey`).
+5. The whole Vietnamese set (lessons 1–25) was checked against the textbook PDF vocab pages: every list incl. 練習C / 会話 / proper names, with the book's own Vietnamese (usage notes kept). Lesson 9 had been a copy of lesson 8's adjectives and was rebuilt. Every word carries an original example sentence (written by us) in `example.jp`/`en`; lessons 1–14 also have `example.furi` (Anki-style `食[た]べます`, rendered by `exHtml()` only while it still equals `jp`). Old word ids changed or vanished where words moved, so progress on those words reset; pictures were kept where the word matched. Words legitimately repeat across lessons (30 groups) and share one review schedule (`wordKey`).
 6. Image rules: `picture` is a path relative to `media/` (e.g. `sets/anohito.jpg`), ≤500 px,
    ideally <40 KB. Don't inline base64 in bundled data.
 7. Don't edit `lib/lifeos-link.js` (generated) or commit the `.apkg`.
@@ -89,3 +89,6 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 - `buildBackup()` → one `.json` (`format:"tomoni-backup"`, `version:1`): `S`, `SETSREG`, custom sets from IndexedDB. Audio/PDF are never included (commercial).
 - `applyRestore(bk, "merge"|"replace")`. **Merge** (`mergeBackup`, pure + tested) matches words by `wordKey` (word|kanji), unions `sources`, keeps the newest review per word (`lastAt`), max of kanji/crowns/xp, union of history; idempotent. **Replace** overwrites everything. `findDuplicates()` / `mergeCustomDuplicates()` power "Check duplicates" (the bundled book is read-only and repeats some words across lessons on purpose).
 - Home nudges a backup after 30 days (`S.settings.lastBackup`).
+
+## Linking verbs across sets
+- `wordKey` = `lemmaOf(w)` kana|kanji: Minna's `あけます/開けます` and Lumina's `開ける` (reading あける) share one key, so they share a review schedule, show "Also in" links and each other's video sources (`allSources`).

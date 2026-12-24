@@ -1441,7 +1441,12 @@ html.embed .rv-card { height: clamp(220px, calc(100dvh - 230px), 400px); }
 /* search */
 .sr-open { display: flex; gap: .5rem; align-items: center; width: 100%; text-align: left; font: inherit; color: var(--gray); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .7rem .9rem; margin-bottom: .8rem; cursor: pointer; }
 .sr-view .finput { margin-bottom: .8rem; }
-.sr-row { align-items: flex-start; }
+/* word on its own line, so a long one never squeezes the meaning column */
+.wl.sr-row { flex-direction: column; align-items: stretch; gap: .25rem; }
+.sr-row .wl-jp { align-self: flex-start; max-width: 100%; overflow-wrap: anywhere; }
+.sr-row .wl-right, .sr-row .wl-en { overflow-wrap: anywhere; }
+.wl.ln-row .wl-jp { flex: 0 1 auto; max-width: 42%; overflow-wrap: anywhere; }
+.wl.ln-row .wl-right { overflow-wrap: anywhere; }
 .sr-form { display: block; font-size: .8rem; color: var(--gray); }
 .sr-ex { display: block; font-size: .82rem; color: var(--gray); line-height: 2; }
 .sr-ex rt { font-size: .55em; }

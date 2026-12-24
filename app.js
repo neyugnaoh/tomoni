@@ -38,6 +38,7 @@ const ICON = {
   back: `<svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>`,
   home: `<svg class="ico" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v9h4v-5h4v5h4v-9"/></svg>`,
   close: `<svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+  search: `<svg class="ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>`,
   settings: `<svg class="ico" viewBox="0 0 24 24"><path d="M3 7.5h9M16.5 7.5H21M3 16.5h4.5M12 16.5H21"/><circle cx="14" cy="7.5" r="2.3"/><circle cx="9.5" cy="16.5" r="2.3"/></svg>`,
   streak: `<svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 8v8M11 8v8M14 8v8" stroke-width="1.3"/><path d="M6.5 15.8l11-6.5" stroke-width="1.3"/></svg>`,
   xp: `<svg class="ico" viewBox="0 0 24 24"><path d="M12 3.5l2.5 5.6 6 .5-4.6 4 1.4 5.9L12 16.9 6.3 19.5l1.4-5.9-4.6-4 6-.5z" stroke-linejoin="round"/></svg>`,
@@ -854,7 +855,7 @@ const THEME_ICON = { paper: "☀", dark: "●", eink: "◻", pencil: "✏" };
 function sideNavItems() {
   return [
     ["home", "/", ICON.home, L3("Trang chủ", "Home", "ホーム")],
-    ["search", "/search", "⌕", L3("Tìm từ", "Search", "検索")],
+    ["search", "/search", ICON.search, L3("Tìm từ", "Search", "検索")],
     ["review", "/review", "復", t("dashReview")],
     ["learned", "/learned", "済", L3("Từ đã học", "Learned", "学習済み")],
     ["books", "/books", "語", L3("Sách & từ vựng", "Books & vocab", "教材・語彙")],
@@ -1023,7 +1024,7 @@ function renderHub() {
   app().innerHTML = `${hubHeader()}
     <div class="view hub">
       ${hero}
-      <button class="sr-open" onclick="go('/search')">⌕ <span>${L3("Tìm từ đã có…", "Search your words…", "単語を検索…")}</span></button>
+      <button class="sr-open" onclick="go('/search')">${ICON.search}<span>${L3("Tìm từ đã có…", "Search your words…", "単語を検索…")}</span></button>
       <div class="hub-mobile-only">${nextHtml}</div>
       <div class="goal">
         <div class="ring" style="--p:${pct}"><span class="ring-dot"></span></div>

@@ -885,7 +885,7 @@ function bindHub() { const s = document.getElementById("settingsBtn"); if (s) s.
 // bindBack is kept as a no-op — back routes are now baked into topbarMin's inline onclick.
 function bindBack() {}
 function topbarMin(title, back = "/") {
-  return `<div class="topbar-min"><button class="icon-btn" aria-label="back" onclick="goBack('${back}')">${ICON.back}</button><span class="title">${esc(title)}</span><span class="spacer"></span><button class="icon-btn topbar-home-btn" aria-label="home" onclick="go('/')">${ICON.home}</button><button class="icon-btn topbar-theme-btn" aria-label="theme" onclick="cycleTheme()" id="topbarThemeBtn">${THEME_ICON[THEME] || "◑"}</button></div>`;
+  return `<div class="topbar-min"><button class="icon-btn" aria-label="back" onclick="goBack('${back}')">${ICON.back}<span class="back-lbl">${L3("Quay lại", "Back", "戻る")}</span></button><span class="title">${esc(title)}</span><span class="spacer"></span><button class="icon-btn topbar-home-btn" aria-label="home" onclick="go('/')">${ICON.home}</button><button class="icon-btn topbar-theme-btn" aria-label="theme" onclick="cycleTheme()" id="topbarThemeBtn">${THEME_ICON[THEME] || "◑"}</button></div>`;
 }
 
 /* -------------------------------------------------------------------- HUB (home) */
@@ -1593,7 +1593,7 @@ function renderVocabDetail(id) {
         <div class="vd-srcs">${srcHtml}</div>
       </div>` : "";
   app().innerHTML = `<div class="topbar-min">
-    <button class="icon-btn" aria-label="back" onclick="go('${U.lessons()}')"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="icon-btn" aria-label="back" onclick="go('${U.lessons()}')"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg><span class="back-lbl">${L3("Quay lại", "Back", "戻る")}</span></button>
     <span class="title">${esc(w.kanji || w.word)}</span>
     <span class="spacer"></span>
     <button class="icon-btn" id="editBtn" aria-label="edit" title="${esc(t("editWord"))}">${ICON.pencil}</button>

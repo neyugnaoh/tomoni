@@ -1330,3 +1330,15 @@ html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
   .session .type-input { margin-top: 1.6rem; }
 }
 @media (min-width: 900px) { .book-list { grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); } }
+
+.back-lbl { display: none; }
+@media (min-width: 900px) {
+  /* desktop back button: labelled pill with hover state; theme toggle lives in the sidebar */
+  .topbar-min .icon-btn[aria-label="back"] { display: inline-flex; align-items: center; gap: .3rem; padding: .4rem .85rem .4rem .55rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font-weight: 600; font-size: .88rem; cursor: pointer; transition: background .12s, border-color .12s; }
+  .topbar-min .icon-btn[aria-label="back"]:hover { background: var(--line-soft); border-color: var(--gray); }
+  .topbar-min .icon-btn[aria-label="back"] .ico { width: 1.1rem; height: 1.1rem; }
+  .back-lbl { display: inline; }
+  .topbar-min .title { margin-left: .4rem; font-size: 1.1rem; }
+  .topbar-theme-btn { display: none; }
+}
+@media (min-width: 900px) { .topbar-min { padding: .6rem 1.8rem; } }

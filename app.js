@@ -1416,6 +1416,30 @@ function renderJournal() {
 }
 
 /* ------------------------------------------------------- DUE-TODAY REVIEW */
+/* Flip card shared by Review and the lesson test. Revealing must NOT re-render or move anything:
+ * the answer area, picture slot and footer are all laid out up front and only toggled by class,
+ * so the card never changes height, the ink-in animation doesn't replay and the grade buttons
+ * appear exactly where the "show" button was. */
+function flipCardHtml(w, id) {
+  return `<div class="rv-card" id="${id}">
+      ${w.picture ? `<img class="rv-pic" src="${esc(picSrc(w.picture))}" alt="">` : ""}
+      ${wordHero(w, { rubyHidden: false, ink: true })}   
+      <div class="rv-reveal">
+        <div class="rv-hint">${t("tapReveal")}</div>
+        <div class="rv-back">
+          <div class="rv-reading">${esc(w.reading || "")}${w.romaji ? ` · ${esc(w.romaji)}` : ""}</div>
+          <div class="rv-meaning">${esc(w.meaning_en || "")}</div>
+          ${w.example && w.example.jp ? `<div class="rv-ex">${esc(w.example.jp)}</div>` : ""}
+          <button class="icon-btn rv-sound" data-sound aria-label="sound">${ICON.sound}</button>
+        </div>
+      </div>
+    </div>`;
+}
+function revealFlipCard(root) {   // root = element holding .rv-card
+  const card = root.querySelector(".rv-card"); if (!card) return;
+  card.classList.add("flipped"); root.classList.add("revealed");
+}
+
 let REVIEW = null;
 function reviewScopeHtml() {
   const nos = LESSONS.filter((n) => n >= 1); if (nos.length < 2) return "";
@@ -1452,42 +1476,31 @@ function renderReview() {
   }
   const w = REVIEW.queue[REVIEW.i];
   const remaining = REVIEW.queue.length - REVIEW.i;
-  const back = REVIEW.flipped ? `<div class="rv-back">
-      <div class="rv-reading">${esc(w.reading || "")}${w.romaji ? ` · ${esc(w.romaji)}` : ""}</div>
-      <div class="rv-meaning">${esc(w.meaning_en || "")}</div>
-      ${w.example && w.example.jp ? `<div class="rv-ex">${esc(w.example.jp)}</div>` : ""}
-      <button class="icon-btn rv-sound" id="rvSound" aria-label="sound">${ICON.sound}</button>
-    </div>` : `<div class="rv-hint">${t("tapReveal")}</div>`;
   app().innerHTML = `${topbarMin(t("reviewTitle"))}
-    <div class="view review">
+    <div class="view review" id="rvRoot">
       ${REVIEW.i === 0 ? reviewScopeHtml() : ""}
       <div class="rv-top"><span class="rv-remaining">${t("dueCount", remaining)}</span></div>
-      <div class="rv-card${REVIEW.flipped ? " flipped" : ""}" id="rvCard">
-        ${w.picture ? `<img class="rv-pic" src="${esc(picSrc(w.picture))}" alt="">` : ""}
-        ${wordHero(w, { rubyHidden: !REVIEW.flipped, ink: true })}
-        ${back}
+      ${flipCardHtml(w, "rvCard")}
+      <div class="rv-foot rv-stack" id="rvFoot">
+        <button class="btn btn-ink btn-block btn-lg rv-show" id="showBtn">${t("tapReveal")}</button>
+        <div class="rv-grades rv-answer">
+          <button class="btn rv-g rv-again" data-g="again">${t("again")}</button>
+          <button class="btn rv-g rv-good" data-g="good">${t("good")}</button>
+          <button class="btn rv-g rv-easy" data-g="easy">${t("easy")}</button></div>
       </div>
-      <div class="rv-foot" id="rvFoot"></div>
     </div>`;
   bindBack("/");
-  const foot = document.getElementById("rvFoot");
-  const sp = document.getElementById("rvSound"); if (sp) sp.onclick = (e) => { e.stopPropagation(); playWord(w); };
-  if (!REVIEW.flipped) {
-    foot.innerHTML = `<button class="btn btn-ink btn-block btn-lg" id="showBtn">${t("tapReveal")}</button>`;
-    const flip = () => { REVIEW.flipped = true; renderReview(); };
-    document.getElementById("rvCard").onclick = flip;
-    document.getElementById("showBtn").onclick = flip;
-  } else {
-    foot.innerHTML = `<div class="rv-grades">
-      <button class="btn rv-g rv-again" data-g="again">${t("again")}</button>
-      <button class="btn rv-g rv-good" data-g="good">${t("good")}</button>
-      <button class="btn rv-g rv-easy" data-g="easy">${t("easy")}</button></div>`;
-    foot.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => {
-      srsGrade(w.id, b.dataset.g); addXp(b.dataset.g === "again" ? 2 : 10);
-      REVIEW.done++; REVIEW.i++; REVIEW.flipped = false;
-      if (REVIEW.i >= REVIEW.queue.length) { registerStudyDay(); renderReviewDone(); } else renderReview();
-    });
-  }
+  const root = document.getElementById("rvRoot");
+  const sp = root.querySelector("[data-sound]"); if (sp) sp.onclick = (e) => { e.stopPropagation(); playWord(w); };
+  const flip = () => { if (REVIEW.flipped) return; REVIEW.flipped = true; revealFlipCard(root); playWord(w); };
+  document.getElementById("rvCard").onclick = flip;
+  document.getElementById("showBtn").onclick = flip;
+  root.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => {
+    if (!REVIEW.flipped) return;
+    srsGrade(w.id, b.dataset.g); addXp(b.dataset.g === "again" ? 2 : 10);
+    REVIEW.done++; REVIEW.i++; REVIEW.flipped = false;
+    if (REVIEW.i >= REVIEW.queue.length) { registerStudyDay(); renderReviewDone(); } else renderReview();
+  });
 }
 function renderReviewDone() {
   const n = REVIEW ? REVIEW.done : 0;
@@ -3081,35 +3094,27 @@ function ankiHint(c, g) {
 function renderAnki() {
   if (!AK.queue.length) return renderAnkiDone();
   const c = AK.queue[0], w = c.w, pct = Math.round((AK.graduated / AK.total) * 100);
-  const back = AK.flipped ? `<div class="rv-back">
-      <div class="rv-reading">${esc(w.reading || "")}${w.romaji ? ` · ${esc(w.romaji)}` : ""}</div>
-      <div class="rv-meaning">${esc(w.meaning_en || "")}</div>
-      ${w.example && w.example.jp ? `<div class="rv-ex">${esc(w.example.jp)}</div>` : ""}
-      <button class="icon-btn rv-sound" id="akSound" aria-label="sound">${ICON.sound}</button>
-    </div>` : `<div class="rv-hint">${t("tapReveal")}</div>`;
   const title = AK.opts.type === "tag" ? AK.opts.tag : `${t("lesson")} ${AK.opts.lesson}`;
   const gradeBtn = (g, label, cls) => `<button class="btn rv-g ${cls}" data-g="${g}"><b>${label}</b><small>${ankiHint(c, g)}</small></button>`;
   app().innerHTML = `${topbarMin(title, ankiBack())}
-    <div class="session ak">
+    <div class="session ak" id="akRoot">
       <div class="sess-top"><button class="icon-btn" id="closeX" aria-label="close">${ICON.close}</button><div class="progress"><span style="width:${pct}%"></span></div></div>
       <div class="rv-top"><span class="rv-remaining">${L3(`Còn ${AK.queue.length} thẻ`, `${AK.queue.length} cards left`, `残り${AK.queue.length}枚`)} · ${AK.graduated}/${AK.total}</span></div>
-      <div class="rv-card${AK.flipped ? " flipped" : ""}" id="akCard">
-        ${w.picture && AK.flipped ? `<img class="rv-pic" src="${esc(picSrc(w.picture))}" alt="">` : ""}
-        ${wordHero(w, { rubyHidden: !AK.flipped, ink: true })}
-        ${back}
+      ${flipCardHtml(w, "akCard")}
+      <div class="rv-foot rv-stack" id="akFoot">
+        <button class="btn btn-ink btn-block btn-lg rv-show" id="akShow">${t("tapReveal")}</button>
+        <div class="rv-grades ak-grades rv-answer">${gradeBtn("again", L3("Lại", "Again", "もう一度"), "rv-again")}${gradeBtn("hard", L3("Khó", "Hard", "難しい"), "rv-hard")}${gradeBtn("good", L3("Tốt", "Good", "良い"), "rv-good")}${gradeBtn("easy", L3("Dễ", "Easy", "簡単"), "rv-easy")}</div>
       </div>
-      <div class="rv-foot" id="akFoot">${AK.flipped
-        ? `<div class="rv-grades ak-grades">${gradeBtn("again", L3("Lại", "Again", "もう一度"), "rv-again")}${gradeBtn("hard", L3("Khó", "Hard", "難しい"), "rv-hard")}${gradeBtn("good", L3("Tốt", "Good", "良い"), "rv-good")}${gradeBtn("easy", L3("Dễ", "Easy", "簡単"), "rv-easy")}</div>`
-        : `<button class="btn btn-ink btn-block btn-lg" id="akShow">${t("tapReveal")}</button>`}</div>
     </div>`;
   document.getElementById("closeX").onclick = () => goBack(ankiBack());
-  const sp = document.getElementById("akSound"); if (sp) sp.onclick = (e) => { e.stopPropagation(); playWord(w); };
-  if (!AK.flipped) {
-    const flip = () => { AK.flipped = true; renderAnki(); playWord(w); };
-    document.getElementById("akCard").onclick = flip; document.getElementById("akShow").onclick = flip;
-  } else document.querySelectorAll("#akFoot [data-g]").forEach((b) => b.onclick = () => ankiGrade(b.dataset.g));
+  const root = document.getElementById("akRoot");
+  const sp = root.querySelector("[data-sound]"); if (sp) sp.onclick = (e) => { e.stopPropagation(); playWord(w); };
+  const flip = () => { if (AK.flipped) return; AK.flipped = true; revealFlipCard(root); playWord(w); };
+  document.getElementById("akCard").onclick = flip; document.getElementById("akShow").onclick = flip;
+  root.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => ankiGrade(b.dataset.g));
 }
 function ankiGrade(g) {
+  if (!AK.flipped) return;   // grade buttons exist (hidden) before the reveal; ignore stray clicks/keys
   const c = AK.queue.shift(); AK.grades[g]++; AK.flipped = false;
   let done = false;
   if (g === "again") { c.lapsed = true; c.step = 0; c.need = 2; c.first = false; AK.queue.splice(Math.min(AK_GAP.again, AK.queue.length), 0, c); }

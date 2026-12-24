@@ -1352,3 +1352,23 @@ html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
 .ak-grades .rv-g small { font-weight: 500; opacity: .75; font-size: .72rem; }
 .rv-hard { color: var(--gold); border-color: var(--gold); box-shadow: 0 3px 0 var(--line); }
 .ak .rv-foot { max-width: 560px; margin-inline: auto; }
+
+/* Review / lesson test: reveal in place — nothing moves, nothing re-renders */
+.rv-card { min-height: 430px; }   /* tall enough for the picture case, so every card has the same height */
+.rv-pic { height: 100px; width: auto; max-width: 70%; object-fit: contain; visibility: hidden; }
+.rv-card.flipped .rv-pic { visibility: visible; }
+.rv-card:not(.flipped) .inkin .cell { animation: inkin .25s ease-out both; }
+.rv-card.flipped .inkin .cell { animation: none; }
+.rv-card .ruby { transition: filter .15s; }
+.rv-card:not(.flipped) .ruby { filter: blur(8px); }
+.rv-reveal, .rv-stack { display: grid; width: 100%; }
+.rv-reveal > *, .rv-stack > * { grid-area: 1 / 1; }
+.rv-reveal .rv-hint { align-self: start; text-align: center; margin: 0; }
+.rv-reveal .rv-back { visibility: hidden; opacity: 0; transition: opacity .15s; }
+.rv-card.flipped .rv-back { visibility: visible; opacity: 1; }
+.rv-card.flipped .rv-hint { visibility: hidden; }
+.rv-stack { min-height: 4.2rem; align-items: stretch; }
+.rv-stack .rv-answer { visibility: hidden; }
+.revealed .rv-stack .rv-answer { visibility: visible; }
+.revealed .rv-stack .rv-show { visibility: hidden; }
+.rv-stack .rv-show { height: 100%; }

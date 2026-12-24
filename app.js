@@ -1333,7 +1333,8 @@ function fileToDataUrl(file, max) {
 // old single `source` and the new `sources` array).
 /* Example sentences carry optional furigana in `example.furi`, written Anki-style: 昨日[きのう]、友達[ともだち]と… .
  * It is only used while it still matches `example.jp` (edit the sentence and it silently falls back to plain text). */
-function furiMarkup(f) { return esc(f).replace(/([\u4e00-\u9fff々]+)\[([^\]]+)\]/g, "<ruby>$1<rt>$2</rt></ruby>"); }
+// A leading number joins the ruby only for special date readings (10日[とおか]), not for plain にち.
+function furiMarkup(f) { return esc(f).replace(/((?:[0-9]+(?=日\[(?!にち)))?[\u4e00-\u9fff々]+)\[([^\]]+)\]/g, "<ruby>$1<rt>$2</rt></ruby>"); }
 function exHtml(ex) {
   if (!ex || !ex.jp) return "";
   return ex.furi && ex.furi.replace(/\[[^\]]*\]/g, "") === ex.jp ? furiMarkup(ex.furi) : esc(ex.jp);

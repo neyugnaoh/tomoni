@@ -1354,7 +1354,11 @@ html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
 .ak .rv-foot { max-width: 560px; margin-inline: auto; }
 
 /* Review / lesson test: reveal in place — nothing moves, nothing re-renders */
-.rv-card { min-height: 430px; }   /* tall enough for the picture case, so every card has the same height */
+/* Fixed-height card (shrinks on short windows, scrolls inside if the content is long) + footer pinned to the
+ * bottom of the viewport: neither the card nor the grade buttons ever move between cards or when revealing. */
+.rv-card { height: clamp(280px, calc(100dvh - 330px), 470px); min-height: 0; overflow-y: auto; justify-content: flex-start; }
+.rv-card::before, .rv-card::after { content: ""; flex: 1 1 0; }    /* centres the content without clipping the top when it overflows */
+.rv-stack.rv-foot { position: sticky; bottom: 0; z-index: 5; background: var(--paper); padding: .6rem 0 .9rem; margin-top: .4rem; }
 .rv-pic { height: 100px; width: auto; max-width: 70%; object-fit: contain; }
 .rv-pic-veil { visibility: hidden; }              /* picture switched off for the front: space stays reserved */
 .rv-card.flipped .rv-pic-veil { visibility: visible; }

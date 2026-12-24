@@ -1355,8 +1355,7 @@ html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
 
 /* Review / lesson test: reveal in place — nothing moves, nothing re-renders */
 .rv-card { min-height: 430px; }   /* tall enough for the picture case, so every card has the same height */
-.rv-pic { height: 100px; width: auto; max-width: 70%; object-fit: contain; visibility: hidden; }
-.rv-card.flipped .rv-pic { visibility: visible; }
+.rv-pic { height: 100px; width: auto; max-width: 70%; object-fit: contain; }   /* picture + kanji are both shown on the front */
 .rv-card:not(.flipped) .inkin .cell { animation: inkin .25s ease-out both; }
 .rv-card.flipped .inkin .cell { animation: none; }
 .rv-card .ruby { transition: filter .15s; }

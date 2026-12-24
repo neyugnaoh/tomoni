@@ -47,6 +47,21 @@ const check = (name, code, pred) => {
     if (missing.length) console.log("     missing files:", missing.slice(0, 5).join(", "));
     return missing.length === 0;
   });
+  // sets/*.json is the source of truth for bundled sets; data/bundled.js is generated from it.
+  // convert.js needs the .apkg, so in practice both get hand-edited — make drift fail loudly.
+  check("bundled.js matches sets/*.json", "BUNDLED_SETS.map(s=>({name:s.name,words:s.words}))", (bundled) => {
+    const fs = require("fs"), path = require("path");
+    const keys = ["lesson", "word", "kanji", "reading", "meaning_en", "picture"];
+    let bad = 0;
+    for (const set of bundled) {
+      const file = path.join(__dirname, "..", "sets", set.name + ".json");
+      if (!fs.existsSync(file)) continue; // e.g. sets built straight from the .apkg
+      const src = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (src.length !== set.words.length) { console.log(`     ${set.name}: ${src.length} in json vs ${set.words.length} bundled`); bad++; continue; }
+      src.forEach((w, i) => { for (const k of keys) if ((w[k] ?? null) !== (set.words[i][k] ?? null) && (w[k] || set.words[i][k])) { if (bad++ < 5) console.log(`     ${set.name}[${i}].${k}: json=${JSON.stringify(w[k])} bundled=${JSON.stringify(set.words[i][k])}`); } });
+    }
+    return bad === 0;
+  });
   console.log(fails ? `\n${fails} FAILED` : "\nall passed");
   process.exit(fails ? 1 : 0);
 })();

@@ -41,8 +41,7 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
    `wrtStart*` — these must remain on `window` (matters if you ever split into modules).
 4. State is one object `S` in localStorage key `jl-state-v1`; kanji progress is `S.kanji`
    (Leitner boxes). Changing its shape needs a migration in the state loader.
-5. Lessons 15–25 in the Vietnamese set are suspect (auto-generated / shifted — lesson 14
-   was rebuilt from OCR). Verify against the textbook before trusting them.
+5. Lessons 15–25 of the Vietnamese set were rebuilt from the textbook PDF (vocab list pages, incl. 練習C/会話/proper names). Every entry there has an original example sentence (written by us, not from the book); lessons 1–14 still have none. Old word ids in 15–25 changed where words moved, so progress on those words reset; pictures were kept only where the word matched.
 6. Image rules: `picture` is a path relative to `media/` (e.g. `sets/anohito.jpg`), ≤500 px,
    ideally <40 KB. Don't inline base64 in bundled data.
 7. Don't edit `lib/lifeos-link.js` (generated) or commit the `.apkg`.

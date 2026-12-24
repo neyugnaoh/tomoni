@@ -1386,3 +1386,18 @@ html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
 .fc-chips-lbl { font-size: .78rem; color: var(--gray); margin-right: .2rem; }
 .fc-chip { border: 1.5px solid var(--line); background: var(--card); color: var(--gray); border-radius: 999px; padding: .3rem .8rem; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
 .fc-chip.on { background: var(--indigo); border-color: var(--indigo); color: var(--on-accent); }
+
+/* word detail: "also in" cards were squeezing the set name to nothing; 3-pane aligned with the top bar */
+.vd-also-card { flex-wrap: wrap; row-gap: .15rem; }
+.vd-also-set { flex: 1 1 100%; white-space: normal; }
+.vd-also-sep { display: none; }
+.vd-also-meaning { flex: 1 1 auto; text-align: right; }
+@media (min-width: 980px) {
+  body:has(.vd-wide) .topbar-min { max-width: 1000px; }
+  .view.vd-wide { padding-left: 1.8rem; padding-right: 1.8rem; }
+  .vd-wide .vd-grid { grid-template-columns: 200px minmax(0, 1fr) 280px; gap: 1.5rem; max-width: calc(1000px - 3.6rem); }
+  .vd-wide #vd-also-in { max-width: calc(1000px - 3.6rem); margin: 1.5rem auto 0; }
+  .vd-wide .vd-also-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+}
+.vd-add-meaning { display: block; margin: .4rem auto 0; padding: .45rem 1rem; border: 1.5px dashed var(--line); border-radius: 999px; background: none; color: var(--indigo); font: inherit; font-weight: 600; cursor: pointer; }
+.vd-add-meaning:hover { background: var(--line-soft); }

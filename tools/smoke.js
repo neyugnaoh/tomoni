@@ -104,6 +104,7 @@ const check = (name, code, pred) => {
   check("front chips keep at least one option", "(()=>{S.settings.cardFront={kanji:true,image:false,kana:false};startAnki({type:'lesson',lesson:1});const r=document.getElementById('app');bindFrontChips({querySelectorAll:()=>[{dataset:{front:'kanji'},set onclick(f){f()}}]},()=>{});return cardFront().kanji})()", (v) => v === true);
   check("review lesson filter narrows the queue", "(()=>{S.progress={};S.settings.reviewScope=null;REVIEW=null;const all=reviewQueue().length;toggleReviewScope('1');const only1=reviewQueue().every(w=>w.lesson===1)&&reviewQueue().length>0&&reviewQueue().length<=all;const sc=JSON.stringify(S.settings.reviewScope);toggleReviewScope('2');const two=JSON.stringify(S.settings.reviewScope);toggleReviewScope('all');return [only1,sc,two,S.settings.reviewScope]})()", (r) => r[0] === true && r[1] === "[1]" && r[2] === "[1,2]" && r[3] === null);
   view("review renders scope chips and binds them", "renderReview()", ["rv-scope", "data-scope"]);
+  view("word without meaning offers to add one", "(()=>{const w={id:'zz1',word:'曖昧',kanji:'',reading:'',meaning_en:''};VOCAB.push(w);renderVocabDetail('zz1');VOCAB.pop()})()", ["vd-add-meaning", "word-edit"]);
   view("anki result", "renderAnkiDone()", ["retryBtn", "choiceBtn"]);
   view("lesson page offers both tests", "renderIntro(1)", ["testBtn", "choiceBtn"]);
   view("choice test still works", "routeBook('minna-no-nihongo-shokyu-1','/lesson/1/choice')", ["session", "qArea"]);

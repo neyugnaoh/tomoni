@@ -1662,7 +1662,7 @@ function renderVocabDetail(id) {
           ${w.romaji ? `<div class="vd-romaji">${esc(w.romaji)}</div>` : ""}
           <button class="icon-btn vd-sound" id="vdSound" aria-label="sound">${ICON.sound}</button>
           <div class="vd-rule"></div>
-          <div class="vd-meaning">${esc(w.meaning_en || "")}</div>
+          ${w.meaning_en ? `<div class="vd-meaning">${esc(w.meaning_en)}</div>` : `<button class="vd-add-meaning" onclick="go('/word-edit/${encodeURIComponent(w.id)}')">＋ ${L3("Thêm nghĩa", "Add a meaning", "意味を追加")}</button>`}
           ${w.example && w.example.jp ? `<div class="vd-ex"><div class="vd-ex-jp">${esc(w.example.jp)}</div>${w.example.en ? `<div class="vd-ex-en">${esc(w.example.en)}</div>` : ""}</div>` : ""}
         </div>
         <div class="vd-stats">

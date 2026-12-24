@@ -79,3 +79,8 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 - **Default = Anki-style** (`startAnki`, `/lesson/n/quiz`, `/quiz-tag/x`): flashcard → flip → Again/Hard/Good/Easy; cards re-queue inside the session (Again +2 cards & needs 2 Goods, Hard +5, Easy done) and the final result goes to the long-term SRS via `srsGrade` (`again|hard|good|easy`). Keys: Space flip, 1–4 grade.
 - **Multiple choice is separate** (`startQuiz`, `/lesson/n/choice`, `/choice-tag/x`), offered as a secondary link on the lesson/tag/learn-done pages.
 - Card front options: chips 漢字 / Hình ảnh / ひらがな above the Review + lesson-test card (`S.settings.cardFront`, ≥1 must stay on). Front and full heroes are stacked in `.rv-herostack` so toggling/flipping never changes the layout.
+
+## Review across sets, Learned words, embed mode
+- `allWords()` = every word of every set (active set first; `ALLW`/`WORD_SET` cached by `loadAllWords()` in `loadVocab`). `allDue()`/`reviewQueue()` use it, so Review mixes book + Lumina/custom words; chips filter by source (`S.settings.reviewSource` = `book|custom`) and lesson (`reviewScope`). The same word in two sets (`wordKey` = word|kanji) is one card and `srsGrade` copies the schedule to its twins. `srsGrade` also records `p.last` (again|hard|good|easy).
+- `/learned` (`renderLearned`): every word with progress, grouped by word, filters source + level (Khó = last again/hard, Dễ = box ≥ 4).
+- Embed mode for lumina's iframe: `#/embed/review/<videoId>` and `#/embed/status/<videoId>` (`EMBED`, `html.embed` hides all chrome). Protocol in `../shared/README.md`. Test: `tools/test-handoff.js`.

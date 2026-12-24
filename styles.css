@@ -1406,3 +1406,14 @@ html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
 }
 .vd-add-meaning { display: block; margin: .4rem auto 0; padding: .45rem 1rem; border: 1.5px dashed var(--line); border-radius: 999px; background: none; color: var(--indigo); font: inherit; font-weight: 600; cursor: pointer; }
 .vd-add-meaning:hover { background: var(--line-soft); }
+
+/* learned words + review source chips */
+.rv-learned-link { margin-left: auto; font-size: .82rem; color: var(--indigo); text-decoration: none; font-weight: 600; }
+.rv-top { display: flex; align-items: center; }
+.ln-sum { font-weight: 600; margin: .2rem 0 .6rem; }
+.ln-row { align-items: center; }
+.ln-meta { display: flex; gap: .5rem; align-items: center; margin-top: .15rem; font-size: .72rem; }
+.ln-lv { padding: .05rem .5rem; border-radius: 999px; font-weight: 700; }
+.ln-hard { background: #f6dcd6; color: #9a3a26; } .ln-mid { background: var(--line-soft); color: var(--gray); } .ln-easy { background: #dce9dd; color: #2f6a3a; }
+.ln-src { color: var(--gray); }
+.ln-side { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; font-size: .72rem; color: var(--gray); }

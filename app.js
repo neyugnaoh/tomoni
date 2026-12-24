@@ -285,6 +285,25 @@ function srsUpdate(id, correct) {
   S.progress[id] = p;
 }
 // Three-grade update for the flip-card review: again resets, good +1 box, easy +2.
+// ---- all words, across every set (book + custom/Lumina) -------------------------
+let ALLW = [], WORD_SET = new Map();
+async function loadAllWords() {
+  const out = [], seen = new Set(), meta = new Map();
+  const add = (words, setId, setName, kind) => { for (const w of words || []) { if (seen.has(w.id)) continue; seen.add(w.id); out.push(w); meta.set(w.id, { setId, setName, kind }); } };
+  for (const b of (window.BUNDLED_SETS || [])) add(b.words, b.id, b.name, "book");
+  try { for (const m of SETSREG.custom) { const st = await idbGet(m.id).catch(() => null); if (st) add(st.words, m.id, m.name, "custom"); } } catch {}
+  ALLW = out; WORD_SET = meta;
+}
+// The active set's own objects win over the loaded copies (they may have been edited).
+function allWords() { const act = new Set(VOCAB.map((w) => w.id)); return VOCAB.concat(ALLW.filter((w) => !act.has(w.id))); }
+function wordKind(w) { const m = WORD_SET.get(w.id); return m ? m.kind : (bundledById(activeSetId()) ? "book" : "custom"); }
+function wordSetName(w) { const m = WORD_SET.get(w.id); return m ? m.setName : ""; }
+const wordKey = (w) => w.word + "|" + (w.kanji || "");
+function twinIds(id) {
+  const me = allWords().find((w) => String(w.id) === String(id)); if (!me) return [];
+  const k = wordKey(me);
+  return allWords().filter((w) => w.id !== me.id && wordKey(w) === k).map((w) => w.id);
+}
 function srsGrade(id, grade) {
   const p = S.progress[id] || { box: 0, due: 0, seen: 0, correct: 0, wrong: 0 };
   p.seen++;
@@ -293,7 +312,9 @@ function srsGrade(id, grade) {
   else if (grade === "easy") { p.correct++; p.box = Math.min(5, (p.box || 0) + 2); }
   else { p.correct++; p.box = Math.min(5, (p.box || 0) + 1); }
   p.due = now() + BOX_DAYS[p.box] * DAY;
+  p.last = grade; p.lastAt = now();
   S.progress[id] = p;
+  for (const tid of twinIds(id)) S.progress[tid] = { ...p };   // same word in another set shares one schedule
   historyReviewWord(id);
   save();
 }
@@ -390,6 +411,7 @@ async function loadVocab() {
   LESSONS.length = 0; TAGS.length = 0;
   for (const k of Object.keys(BY_LESSON).map(Number).sort((a, b) => a - b)) LESSONS.push(k);
   for (const tag of Object.keys(BY_TAG).sort()) TAGS.push(tag);
+  await loadAllWords();
 }
 
 /* ---------------------------------------------- lazy libraries (import/export) */
@@ -810,6 +832,7 @@ function sideNavItems() {
   return [
     ["home", "/", ICON.home, L3("Trang chủ", "Home", "ホーム")],
     ["review", "/review", "復", t("dashReview")],
+    ["learned", "/learned", "済", L3("Từ đã học", "Learned", "学習済み")],
     ["books", "/books", "語", L3("Sách & từ vựng", "Books & vocab", "教材・語彙")],
     ["kanji", "/kanji", "字", t("areaKanji")],
     ["numbers", "/numbers", "数", t("dashNumbers")],
@@ -819,7 +842,7 @@ function sideNavItems() {
 }
 function sideNavActive(h) {
   if (h === "/" || h === "") return "home";
-  if (/^\/(review|numbers|journal|settings)/.test(h)) return h.split("/")[1];
+  if (/^\/(review|numbers|journal|settings|learned)/.test(h)) return h.split("/")[1];
   if (/^\/(kanji|write)/.test(h)) return "kanji";
   return "books";
 }
@@ -855,6 +878,7 @@ function route() {
   if ((m = h.match(/^\/edit\/(.+)$/))) return renderEditSet(m[1]);
   if (h === "/settings") return renderSettings();
   if (h === "/review") return renderReview();
+  if (h === "/learned") return renderLearned();
   if (h === "/write") return renderWriteIntro();
   if (h === "/write-session") return WRT ? renderWriteSession() : renderWriteIntro();
   if (h === "/kanji") return renderKanjiHub();
@@ -874,7 +898,7 @@ function lessonMastery(no) { const ws = BY_LESSON[no] || []; if (!ws.length) ret
 function lessonDue(no) { return (BY_LESSON[no] || []).filter((w) => isDue(w.id)).length; }
 const lkey = (no) => activeSetId() + ":" + no;
 function lessonCrown(no) { return S.lessons[lkey(no)]?.crown || 0; }
-function allDue() { return VOCAB.filter((w) => isDue(w.id)); }
+function allDue() { return allWords().filter((w) => isDue(w.id)); }
 
 /* ---------------------------------------------------------- headers */
 function hubHeader() {
@@ -1309,9 +1333,12 @@ function fmtDate(ms) {
 // (so freshly-saved vocab is reviewable immediately, Anki-style).
 const NEW_PER_SESSION = 20;
 function reviewScopeOk(w) { const sc = S.settings.reviewScope; return !sc || sc.includes(w.lesson); }
+function reviewSourceOk(w) { const sc = S.settings.reviewSource; return !sc || wordKind(w) === sc; }
 function reviewQueue() {
-  const due = allDue().filter(reviewScopeOk);
-  const newCards = VOCAB.filter((w) => !S.progress[w.id] && reviewScopeOk(w)).slice(0, NEW_PER_SESSION);
+  const seen = new Set();
+  const uniq = (w) => { const k = wordKey(w); if (seen.has(k)) return false; seen.add(k); return true; };   // same word in two sets = one card
+  const due = allDue().filter((w) => reviewScopeOk(w) && reviewSourceOk(w)).filter(uniq);
+  const newCards = VOCAB.filter((w) => !S.progress[w.id] && reviewScopeOk(w) && reviewSourceOk(w) && !seen.has(wordKey(w))).filter(uniq).slice(0, NEW_PER_SESSION);
   return due.concat(newCards);
 }
 function reviewSub() { const n = reviewQueue().length; return n ? t("dueCount", n) : t("allCaught"); }
@@ -1474,10 +1501,18 @@ function revealFlipCard(root) {   // root = element holding .rv-card
 }
 
 let REVIEW = null;
+function reviewSourceHtml() {
+  if (!allWords().some((w) => wordKind(w) === "custom")) return "";
+  const cur = S.settings.reviewSource || "";
+  const chip = (v, label) => `<button class="${v ? "tf-pill" : "tf-all"} ${cur === v ? "tf-active" : ""}" data-src="${v}">${label}</button>`;
+  return `<div class="tf-row rv-scope rv-src">${chip("", L3("Mọi nguồn", "All sources", "すべて"))}${chip("book", L3("Sách", "Book", "教材"))}${chip("custom", L3("Lumina / tự thêm", "Lumina / custom", "Lumina・自作"))}</div>`;
+}
 function reviewScopeHtml() {
-  const nos = LESSONS.filter((n) => n >= 1); if (nos.length < 2) return "";
+  const src = reviewSourceHtml();
+  if (S.settings.reviewSource === "custom") return src;
+  const nos = LESSONS.filter((n) => n >= 1); if (nos.length < 2) return src;
   const sc = S.settings.reviewScope;
-  return `<div class="tf-row rv-scope"><button class="tf-all ${!sc ? "tf-active" : ""}" data-scope="all">${L3("Tất cả", "All", "全部")}</button>${nos.map((n) => `<button class="tf-pill ${sc && sc.includes(n) ? "tf-active" : ""}" data-scope="${n}">L${n}</button>`).join("")}</div>`;
+  return src + `<div class="tf-row rv-scope"><button class="tf-all ${!sc ? "tf-active" : ""}" data-scope="all">${L3("Tất cả", "All", "全部")}</button>${nos.map((n) => `<button class="tf-pill ${sc && sc.includes(n) ? "tf-active" : ""}" data-scope="${n}">L${n}</button>`).join("")}</div>`;
 }
 function toggleReviewScope(v) {
   const nos = LESSONS.filter((n) => n >= 1);
@@ -1490,6 +1525,7 @@ function toggleReviewScope(v) {
   save(); REVIEW = null;
 }
 function bindReviewScope() {
+  app().querySelectorAll("[data-src]").forEach((b) => b.onclick = () => { S.settings.reviewSource = b.dataset.src || null; save(); REVIEW = null; renderReview(); });
   app().querySelectorAll("[data-scope]").forEach((b) => b.onclick = () => { toggleReviewScope(b.dataset.scope); renderReview(); });
 }
 function renderReview() {
@@ -1512,7 +1548,7 @@ function renderReview() {
   app().innerHTML = `${topbarMin(t("reviewTitle"))}
     <div class="view review" id="rvRoot">
       ${REVIEW.i === 0 ? reviewScopeHtml() : ""}
-      <div class="rv-top"><span class="rv-remaining">${t("dueCount", remaining)}</span></div>
+      <div class="rv-top"><span class="rv-remaining">${t("dueCount", remaining)}</span><a class="rv-learned-link" href="#/learned">${L3("Từ đã học", "Learned words", "学習済み")} →</a></div>
       ${frontChipsHtml()}
       ${flipCardHtml(w, "rvCard")}
       <div class="rv-foot rv-stack" id="rvFoot">
@@ -1538,6 +1574,46 @@ function renderReview() {
     REVIEW.done++; REVIEW.i++; REVIEW.flipped = false;
     if (REVIEW.i >= REVIEW.queue.length) { registerStudyDay(); renderReviewDone(); } else renderReview();
   });
+}
+/* ------------------------------------------------------- LEARNED WORDS (all sets) */
+const LEARNED = { src: "", lvl: "" };
+function learnedList() {
+  const byKey = new Map();
+  for (const w of allWords()) {
+    const p = S.progress[w.id]; if (!p || !p.seen) continue;
+    const k = wordKey(w), cur = byKey.get(k);
+    if (!cur) byKey.set(k, { w, p, kinds: new Set([wordKind(w)]), sets: [w] });
+    else { cur.kinds.add(wordKind(w)); cur.sets.push(w); if (p.seen > cur.p.seen) { cur.w = w; cur.p = p; } }
+  }
+  return [...byKey.values()];
+}
+function learnedLevel(p) { return (p.last === "again" || p.last === "hard") ? "hard" : (p.box || 0) >= 4 ? "easy" : "mid"; }
+function renderLearned() {
+  let items = learnedList();
+  const total = items.length, dueN = items.filter((x) => isDue(x.w.id)).length;
+  if (LEARNED.src) items = items.filter((x) => x.kinds.has(LEARNED.src));
+  if (LEARNED.lvl) items = items.filter((x) => learnedLevel(x.p) === LEARNED.lvl);
+  items.sort((a, b) => a.p.due - b.p.due);
+  const chip = (grp, v, label) => `<button class="${v ? "tf-pill" : "tf-all"} ${LEARNED[grp] === v ? "tf-active" : ""}" data-l-${grp}="${v}">${label}</button>`;
+  const lvlLbl = { hard: L3("Khó", "Hard", "難"), mid: L3("Đang học", "Learning", "学習中"), easy: L3("Dễ", "Easy", "易") };
+  const rows = items.slice(0, 300).map(({ w, p, kinds }) => {
+    const lv = learnedLevel(p);
+    const src = [...kinds].map((k) => k === "book" ? `${L3("Sách", "Book", "教材")}${w.lesson ? " L" + w.lesson : ""}` : "Lumina").join(" · ");
+    const seg = Array.from({ length: 5 }, (_, i) => `<span class="vd-seg${i < (p.box || 0) ? " on" : ""}"></span>`).join("");
+    return `<div class="wl wl-tap ln-row" data-id="${esc(w.id)}">${rubyJp(w, "wl-jp")}<div class="wl-right"><span class="wl-en">${esc(w.meaning_en || "")}</span><span class="ln-meta"><span class="ln-lv ln-${lv}">${lvlLbl[lv]}</span><span class="ln-src">${esc(src)}</span></span></div><span class="ln-side"><span class="vd-bar">${seg}</span><span class="ln-due">${esc(fmtDue(p.due))}</span></span></div>`;
+  }).join("");
+  app().innerHTML = `${topbarMin(L3("Từ đã học", "Learned words", "学習済み"))}
+    <div class="view ln-view">
+      <div class="ln-sum">${L3(`${total} từ đã học · ${dueN} đến hạn ôn`, `${total} learned · ${dueN} due`, `${total}語学習済み・${dueN}語が復習対象`)}</div>
+      <div class="tf-row rv-scope">${chip("src", "", L3("Mọi nguồn", "All sources", "すべて"))}${chip("src", "book", L3("Sách", "Book", "教材"))}${chip("src", "custom", "Lumina")}</div>
+      <div class="tf-row rv-scope">${chip("lvl", "", L3("Mọi mức", "All levels", "全レベル"))}${chip("lvl", "hard", lvlLbl.hard)}${chip("lvl", "mid", lvlLbl.mid)}${chip("lvl", "easy", lvlLbl.easy)}</div>
+      ${rows ? `<div class="wl-list">${rows}</div>` : `<div class="center muted mt">${L3("Chưa có từ nào ở mức này.", "No words here yet.", "該当する語はありません。")}</div>`}
+      ${items.length > 300 ? `<div class="center muted mt">${L3("Hiện 300 từ đầu", "Showing the first 300", "先頭300語を表示")}</div>` : ""}
+    </div>`;
+  bindBack("/review");
+  app().querySelectorAll("[data-l-src]").forEach((b) => b.onclick = () => { LEARNED.src = b.dataset.lSrc; renderLearned(); });
+  app().querySelectorAll("[data-l-lvl]").forEach((b) => b.onclick = () => { LEARNED.lvl = b.dataset.lLvl; renderLearned(); });
+  app().querySelectorAll("[data-id]").forEach((r) => r.onclick = () => go("/word/" + encodeURIComponent(r.dataset.id)));
 }
 function renderReviewDone() {
   const n = REVIEW ? REVIEW.done : 0;
@@ -1606,7 +1682,7 @@ function formsTableHtml(w) {
   return cells ? `<div class="vd-forms">${cells}</div>` : "";
 }
 function renderVocabDetail(id) {
-  const w = VOCAB.find((x) => String(x.id) === String(id));
+  const w = VOCAB.find((x) => String(x.id) === String(id)) || allWords().find((x) => String(x.id) === String(id));
   if (!w) { go(U.lessons()); return; }
   const p = S.progress[w.id] || { box: 0, seen: 0, correct: 0, wrong: 0, due: 0 };
   const acc = (p.correct + p.wrong) ? Math.round((p.correct / (p.correct + p.wrong)) * 100) : null;

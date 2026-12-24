@@ -1420,10 +1420,43 @@ function renderJournal() {
  * the answer area, picture slot and footer are all laid out up front and only toggled by class,
  * so the card never changes height, the ink-in animation doesn't replay and the grade buttons
  * appear exactly where the "show" button was. */
+/* What the card FRONT shows is the user's choice: kanji / picture / hiragana (any combination, ≥1).
+ * The back always shows everything. Stored in S.settings.cardFront. */
+function cardFront() {
+  const c = (S.settings.cardFront ||= { kanji: true, image: true, kana: false });
+  return c;
+}
+function frontHeroHtml(w, cf) {
+  const hasKanji = !!(w.kanji && w.kanji !== w.word);
+  const kanaOnly = { word: w.reading || w.word, kanji: "" };
+  if (cf.kanji && hasKanji) return `<div class="rv-hero-front${cf.kana ? "" : " no-ruby"}">${wordHero(w, { rubyHidden: false, ink: true })}</div>`;
+  if (cf.kana || !hasKanji || !w.picture) {
+    // kana requested, or a kana-only word (its "kanji" IS the kana), or nothing else to show
+    if (!cf.kana && !cf.kanji && w.picture) return `<div class="rv-hero-front"></div>`;   // picture-only mode
+    return `<div class="rv-hero-front">${wordHero(hasKanji && !cf.kana ? w : kanaOnly, { rubyHidden: false, ink: true })}</div>`;
+  }
+  return `<div class="rv-hero-front"></div>`;
+}
+function frontChipsHtml() {
+  const cf = cardFront();
+  const chip = (k, label) => `<button class="fc-chip${cf[k] ? " on" : ""}" data-front="${k}" aria-pressed="${!!cf[k]}">${label}</button>`;
+  return `<div class="fc-chips" role="group" aria-label="${L3("Mặt trước hiển thị", "Front shows", "表面の表示")}"><span class="fc-chips-lbl">${L3("Mặt trước", "Front", "表面")}</span>${chip("kanji", "漢字")}${chip("image", L3("Hình ảnh", "Picture", "絵"))}${chip("kana", "ひらがな")}</div>`;
+}
+function bindFrontChips(root, rerender) {
+  root.querySelectorAll("[data-front]").forEach((b) => b.onclick = () => {
+    const cf = cardFront(), k = b.dataset.front;
+    if (cf[k] && Object.values(cf).filter(Boolean).length === 1) { toast(L3("Giữ ít nhất một mục", "Keep at least one", "最低1つは必要です")); return; }
+    cf[k] = !cf[k]; save(); rerender();
+  });
+}
 function flipCardHtml(w, id) {
+  const cf = cardFront();
   return `<div class="rv-card" id="${id}">
-      ${w.picture ? `<img class="rv-pic" src="${esc(picSrc(w.picture))}" alt="">` : ""}
-      ${wordHero(w, { rubyHidden: false, ink: true })}   
+      ${w.picture ? `<img class="rv-pic${cf.image ? "" : " rv-pic-veil"}" src="${esc(picSrc(w.picture))}" alt="">` : ""}
+      <div class="rv-herostack">
+        ${frontHeroHtml(w, cf)}
+        <div class="rv-hero-full">${wordHero(w, { rubyHidden: false, ink: true })}</div>
+      </div>
       <div class="rv-reveal">
         <div class="rv-hint">${t("tapReveal")}</div>
         <div class="rv-back">
@@ -1480,6 +1513,7 @@ function renderReview() {
     <div class="view review" id="rvRoot">
       ${REVIEW.i === 0 ? reviewScopeHtml() : ""}
       <div class="rv-top"><span class="rv-remaining">${t("dueCount", remaining)}</span></div>
+      ${frontChipsHtml()}
       ${flipCardHtml(w, "rvCard")}
       <div class="rv-foot rv-stack" id="rvFoot">
         <button class="btn btn-ink btn-block btn-lg rv-show" id="showBtn">${t("tapReveal")}</button>
@@ -1493,6 +1527,8 @@ function renderReview() {
   const root = document.getElementById("rvRoot");
   const sp = root.querySelector("[data-sound]"); if (sp) sp.onclick = (e) => { e.stopPropagation(); playWord(w); };
   const flip = () => { if (REVIEW.flipped) return; REVIEW.flipped = true; revealFlipCard(root); playWord(w); };
+  bindFrontChips(root, renderReview);
+  if (REVIEW.flipped) revealFlipCard(root);
   document.getElementById("rvCard").onclick = flip;
   document.getElementById("showBtn").onclick = flip;
   root.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => {
@@ -3100,6 +3136,7 @@ function renderAnki() {
     <div class="session ak" id="akRoot">
       <div class="sess-top"><button class="icon-btn" id="closeX" aria-label="close">${ICON.close}</button><div class="progress"><span style="width:${pct}%"></span></div></div>
       <div class="rv-top"><span class="rv-remaining">${L3(`Còn ${AK.queue.length} thẻ`, `${AK.queue.length} cards left`, `残り${AK.queue.length}枚`)} · ${AK.graduated}/${AK.total}</span></div>
+      ${frontChipsHtml()}
       ${flipCardHtml(w, "akCard")}
       <div class="rv-foot rv-stack" id="akFoot">
         <button class="btn btn-ink btn-block btn-lg rv-show" id="akShow">${t("tapReveal")}</button>
@@ -3110,6 +3147,8 @@ function renderAnki() {
   const root = document.getElementById("akRoot");
   const sp = root.querySelector("[data-sound]"); if (sp) sp.onclick = (e) => { e.stopPropagation(); playWord(w); };
   const flip = () => { if (AK.flipped) return; AK.flipped = true; revealFlipCard(root); playWord(w); };
+  bindFrontChips(root, renderAnki);
+  if (AK.flipped) revealFlipCard(root);
   document.getElementById("akCard").onclick = flip; document.getElementById("akShow").onclick = flip;
   root.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => ankiGrade(b.dataset.g));
 }

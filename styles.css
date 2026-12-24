@@ -1355,11 +1355,12 @@ html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
 
 /* Review / lesson test: reveal in place — nothing moves, nothing re-renders */
 .rv-card { min-height: 430px; }   /* tall enough for the picture case, so every card has the same height */
-.rv-pic { height: 100px; width: auto; max-width: 70%; object-fit: contain; }   /* picture + kanji are both shown on the front */
+.rv-pic { height: 100px; width: auto; max-width: 70%; object-fit: contain; }
+.rv-pic-veil { visibility: hidden; }              /* picture switched off for the front: space stays reserved */
+.rv-card.flipped .rv-pic-veil { visibility: visible; }
 .rv-card:not(.flipped) .inkin .cell { animation: inkin .25s ease-out both; }
 .rv-card.flipped .inkin .cell { animation: none; }
 .rv-card .ruby { transition: filter .15s; }
-.rv-card:not(.flipped) .ruby { filter: blur(8px); }
 .rv-reveal, .rv-stack { display: grid; width: 100%; }
 .rv-reveal > *, .rv-stack > * { grid-area: 1 / 1; }
 .rv-reveal .rv-hint { align-self: start; text-align: center; margin: 0; }
@@ -1371,3 +1372,13 @@ html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
 .revealed .rv-stack .rv-answer { visibility: visible; }
 .revealed .rv-stack .rv-show { visibility: hidden; }
 .rv-stack .rv-show { height: 100%; }
+
+/* front-of-card options (kanji / picture / hiragana) and the two stacked heroes */
+.rv-herostack { display: grid; justify-items: center; align-items: start; width: 100%; }
+.rv-herostack > * { grid-area: 1 / 1; }
+.rv-card.flipped .rv-hero-front, .rv-card:not(.flipped) .rv-hero-full { visibility: hidden; }
+.rv-hero-front.no-ruby .ruby { visibility: hidden; }
+.fc-chips { display: flex; gap: .4rem; justify-content: center; align-items: center; margin: 0 auto .7rem; flex-wrap: wrap; }
+.fc-chips-lbl { font-size: .78rem; color: var(--gray); margin-right: .2rem; }
+.fc-chip { border: 1.5px solid var(--line); background: var(--card); color: var(--gray); border-radius: 999px; padding: .3rem .8rem; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.fc-chip.on { background: var(--indigo); border-color: var(--indigo); color: var(--on-accent); }

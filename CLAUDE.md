@@ -79,3 +79,4 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 ## Tests inside a lesson
 - **Default = Anki-style** (`startAnki`, `/lesson/n/quiz`, `/quiz-tag/x`): flashcard → flip → Again/Hard/Good/Easy; cards re-queue inside the session (Again +2 cards & needs 2 Goods, Hard +5, Easy done) and the final result goes to the long-term SRS via `srsGrade` (`again|hard|good|easy`). Keys: Space flip, 1–4 grade.
 - **Multiple choice is separate** (`startQuiz`, `/lesson/n/choice`, `/choice-tag/x`), offered as a secondary link on the lesson/tag/learn-done pages.
+- Card front options: chips 漢字 / Hình ảnh / ひらがな above the Review + lesson-test card (`S.settings.cardFront`, ≥1 must stay on). Front and full heroes are stacked in `.rv-herostack` so toggling/flipping never changes the layout.

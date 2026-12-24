@@ -51,3 +51,9 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 - No server dependency, no build step; keep it working offline.
 - `source` on a vocab entry is optional everywhere.
 - Commit Tomoni changes here (this repo); the parent LifeOS repo ignores this folder.
+
+## URLs (books)
+- Canonical lesson URLs are book-scoped: `#/book/<slug>[/lesson/<n>[/learn|/quiz|/kanji]]`. `#/books` = set/book list.
+- Registry: `BOOKS` in `app.js` (slug ↔ bundled set id). Build URLs with `U.lesson(n)`, `U.learn(n)`, `U.quiz(n)`, `U.kanji(n)`, `U.lessons()` — never hard-code `/lesson/..`.
+- Old URLs (`/lessons`, `/lesson/n`, `/learn/n`, `/quiz/n`, `/kanji-lesson/n`, `/vocab`) redirect via `legacyToBook()`; custom sets (no slug) still use the legacy routes.
+- Unchanged: `/word/:id`, `/tag/:t`, `/review`, `/kanji*`. Progress keys stay `setId:lessonNo`.

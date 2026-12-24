@@ -62,6 +62,15 @@ const check = (name, code, pred) => {
     }
     return bad === 0;
   });
+  // Books / URL scheme (see "books" section in app.js)
+  check("book urls (active set is a book)", "[U.lessons(),U.lesson(14),U.learn(14),U.quiz(14),U.kanji(14)]", (u) => JSON.stringify(u) === JSON.stringify(["/book/minna-no-nihongo-shokyu-1", "/book/minna-no-nihongo-shokyu-1/lesson/14", "/book/minna-no-nihongo-shokyu-1/lesson/14/learn", "/book/minna-no-nihongo-shokyu-1/lesson/14/quiz", "/book/minna-no-nihongo-shokyu-1/lesson/14/kanji"]));
+  check("legacy urls redirect", "['/lessons','/lesson/14','/learn/14','/quiz/14','/kanji-lesson/14','/vocab','/word/5','/tag/x','/kanji'].map(legacyToBook)", (r) => JSON.stringify(r) === JSON.stringify(["/book/minna-no-nihongo-shokyu-1", "/book/minna-no-nihongo-shokyu-1/lesson/14", "/book/minna-no-nihongo-shokyu-1/lesson/14/learn", "/book/minna-no-nihongo-shokyu-1/lesson/14/quiz", "/book/minna-no-nihongo-shokyu-1/lesson/14/kanji", "/books", null, null, null]));
+  check("legacy urls kept for custom sets", "(()=>{const a=SETSREG.active;SETSREG.active='custom-x';const r=[U.lesson(3),U.lessons(),legacyToBook('/lesson/3'),legacyToBook('/vocab')];SETSREG.active=a;return r})()", (r) => JSON.stringify(r) === JSON.stringify(["/lesson/3", "/lessons", null, "/books"]));
+  check("every book points at a bundled set", "BOOKS.every(b=>!!bundledById(b.setId))", (v) => v === true);
+  view("book home", "routeBook('minna-no-nihongo-shokyu-1','')", ["lcell", "/book/minna-no-nihongo-shokyu-1/lesson/"]);
+  view("book lesson", "routeBook('minna-no-nihongo-shokyu-1','/lesson/14')", ["il-kanji-wrap"]);
+  view("book kanji lesson", "routeBook('minna-no-nihongo-shokyu-1','/lesson/3/kanji')", ["kl-card"]);
+  view("unknown book -> hub", "routeBook('nope','')", ["next-card"]);
   console.log(fails ? `\n${fails} FAILED` : "\nall passed");
   process.exit(fails ? 1 : 0);
 })();

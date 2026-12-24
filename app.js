@@ -711,6 +711,50 @@ function speakJa(text) {
 let toastT = null;
 function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 1800); }
 
+/* ------------------------------------------------------------------- books */
+// A "book" = a bundled set with a stable URL slug. Book URLs are the canonical
+// way to reach a lesson:  #/book/<slug>[/lesson/<n>[/learn|/quiz|/kanji]]
+// Custom sets have no slug and keep the legacy routes (/lessons, /lesson/n ...).
+// Add a book here when its data is bundled (see data/bundled.js).
+const BOOKS = [
+  { slug: "minna-no-nihongo-shokyu-1", setId: "bundled-minna-no-nihongo---vietnamese", title: "Minna no Nihongo 初級 I" },
+];
+const bookBySlug = (slug) => BOOKS.find((b) => b.slug === slug);
+const bookBySet = (setId) => BOOKS.find((b) => b.setId === setId);
+const bookPrefix = () => { const b = bookBySet(activeSetId()); return b ? "/book/" + b.slug : null; };
+// URL builders: book URL when the active set is a book, legacy URL otherwise.
+const U = {
+  lessons: () => bookPrefix() || "/lessons",
+  lesson: (no) => (bookPrefix() || "") + "/lesson/" + no,
+  learn: (no) => bookPrefix() ? bookPrefix() + "/lesson/" + no + "/learn" : "/learn/" + no,
+  quiz: (no) => bookPrefix() ? bookPrefix() + "/lesson/" + no + "/quiz" : "/quiz/" + no,
+  kanji: (no) => bookPrefix() ? bookPrefix() + "/lesson/" + no + "/kanji" : "/kanji-lesson/" + no,
+};
+// Old URL -> book URL (only when the active set is a book). Returns null if no redirect applies.
+function legacyToBook(h) {
+  if (h === "/vocab") return "/books";
+  const pre = bookPrefix(); if (!pre) return null;
+  let m;
+  if (h === "/lessons") return pre;
+  if ((m = h.match(/^\/lesson\/(-?\d+)$/))) return `${pre}/lesson/${m[1]}`;
+  if ((m = h.match(/^\/learn\/(-?\d+)$/))) return `${pre}/lesson/${m[1]}/learn`;
+  if ((m = h.match(/^\/quiz\/(-?\d+)$/))) return `${pre}/lesson/${m[1]}/quiz`;
+  if ((m = h.match(/^\/kanji-lesson\/(-?\d+)$/))) return `${pre}/lesson/${m[1]}/kanji`;
+  return null;
+}
+async function routeBook(slug, rest) {
+  const book = bookBySlug(slug);
+  if (!book || !bundledById(book.setId)) return renderHub();
+  if (activeSetId() !== book.setId) { SETSREG.active = book.setId; saveSetsReg(); await loadVocab(); }
+  let m;
+  if (rest === "" || rest === "/") return renderLessons();
+  if ((m = rest.match(/^\/lesson\/(-?\d+)$/))) return renderIntro(parseInt(m[1], 10));
+  if ((m = rest.match(/^\/lesson\/(-?\d+)\/learn$/))) return renderLearn(parseInt(m[1], 10));
+  if ((m = rest.match(/^\/lesson\/(-?\d+)\/quiz$/))) return startQuiz({ type: "lesson", lesson: parseInt(m[1], 10) });
+  if ((m = rest.match(/^\/lesson\/(-?\d+)\/kanji$/))) return renderKanjiLesson(parseInt(m[1], 10));
+  return renderLessons();
+}
+
 /* ------------------------------------------------------------------ router */
 const app = () => document.getElementById("app");
 function go(h) { location.hash = h; }
@@ -734,9 +778,14 @@ function cycleTheme() {
 const THEME_ICON = { paper: "☀", dark: "●", eink: "◻", pencil: "✏" };
 
 function route() {
+  const h0 = location.hash.replace(/^#/, "") || "/";
+  const redirect = legacyToBook(h0);
+  if (redirect) { location.replace("#" + redirect); return; }   // hashchange re-enters route()
   navTrack();
-  const h = location.hash.replace(/^#/, "") || "/";
+  const h = h0;
   let m;
+  if ((m = h.match(/^\/book\/([a-z0-9-]+)(\/.*)?$/))) return routeBook(m[1], m[2] || "");
+  if (h === "/books") return renderSets();
   if ((m = h.match(/^\/lesson\/(-?\d+)$/))) return renderIntro(parseInt(m[1], 10));
   if ((m = h.match(/^\/learn\/(-?\d+)$/))) return renderLearn(parseInt(m[1], 10));
   if ((m = h.match(/^\/quiz\/(-?\d+)$/))) return startQuiz({ type: "lesson", lesson: parseInt(m[1], 10) });
@@ -759,7 +808,6 @@ function route() {
   if (h === "/journal") return renderJournal();
   if ((m = h.match(/^\/word\/(.+)$/))) return renderVocabDetail(decodeURIComponent(m[1]));
   if ((m = h.match(/^\/word-edit\/(.+)$/))) return renderVocabEdit(decodeURIComponent(m[1]));
-  if (h === "/vocab") return renderSets();   // vocab entry = set list first
   if (h === "/lessons") return renderLessons(); // chosen set's lesson path
   return renderHub();
 }
@@ -801,7 +849,7 @@ function hubAreas() {
   return [
     { id: "review", kanji: "復", title: t("dashReview"), sub: reviewSub(), route: "/review", enabled: true },
     { id: "journal", kanji: "記", title: t("journal"), sub: journalSub(), route: "/journal", enabled: true },
-    { id: "vocab", kanji: "語", title: t("dashVocab"), sub: vocabSub(), route: "/vocab", enabled: true },
+    { id: "vocab", kanji: "語", title: t("dashVocab"), sub: vocabSub(), route: "/books", enabled: true },
     { id: "numbers", kanji: "数", title: t("dashNumbers"), sub: t("numbersSub"), route: "/numbers", enabled: true },
     { id: "kanji", kanji: "字", title: t("areaKanji"), sub: kanjiHubSub(), route: "/kanji", enabled: true },
     { id: "grammar", kanji: "文", title: t("areaGrammar"), sub: t("comingSoon"), enabled: false },
@@ -818,7 +866,7 @@ function hubNext() {
   const cur = S.lastLesson && BY_LESSON[S.lastLesson] ? S.lastLesson : core.find((n) => lessonMastery(n) < 100) || core[0];
   if (cur != null && BY_LESSON[cur]) {
     const started = !!S.lastLesson;
-    acts.push({ ico: "語", title: started ? L3(`Tiếp tục Bài ${cur}`, `Continue Lesson ${cur}`, `第${cur}課を続ける`) : L3(`Bắt đầu Bài ${cur}`, `Start Lesson ${cur}`, `第${cur}課を始める`), sub: `${lessonMastery(cur)}%`, run: () => go("/lesson/" + cur) });
+    acts.push({ ico: "語", title: started ? L3(`Tiếp tục Bài ${cur}`, `Continue Lesson ${cur}`, `第${cur}課を続ける`) : L3(`Bắt đầu Bài ${cur}`, `Start Lesson ${cur}`, `第${cur}課を始める`), sub: `${lessonMastery(cur)}%`, run: () => go(U.lesson(cur)) });
   }
   const kd = dueKanji().length;
   if (kd) acts.push({ ico: "字", title: L3(`Luyện viết ${kd} kanji`, `Practice ${kd} kanji`, `${kd}漢字を練習`), sub: "", run: () => wrtStartDue() });
@@ -864,7 +912,7 @@ function renderLessons() {
     const due = lessonDue(no);
     const started = !!(BY_LESSON[no] || []).some((w) => S.progress[w.id]);
     const cls = ["lcell"]; if (crown || started) cls.push("done");
-    return `<button class="${cls.join(" ")}" data-target="/lesson/${no}" style="--k:${WAVE_K[i % WAVE_K.length]}">
+    return `<button class="${cls.join(" ")}" data-target="${U.lesson(no)}" style="--k:${WAVE_K[i % WAVE_K.length]}">
       ${due ? `<span class="due">${due}</span>` : ""}
       <span class="sq">${no}</span>
       <span class="crown">${crown ? Array.from({ length: crown }, () => "<i></i>").join("") : ""}</span>
@@ -881,7 +929,7 @@ function renderLessons() {
     const n = BY_TAG[tag].length;
     return `<button class="tag-pill" data-tag="${esc(tag)}">${esc(tag)}<span class="tag-count">${n}</span></button>`;
   }).join("");
-  app().innerHTML = `${topbarMin(activeSetName(), "/vocab")}
+  app().innerHTML = `${topbarMin(activeSetName(), "/books")}
     <div class="view">
       <button class="btn btn-ink btn-block practice" id="practiceBtn">
         ${ICON.practice}
@@ -891,7 +939,7 @@ function renderLessons() {
       <div class="lesson-col winding">${col}</div>
       ${TAGS.length ? `<div class="section-head">${t("byTag")}</div><div class="tag-row">${tagRow}</div>` : ""}
     </div>`;
-  bindBack("/vocab");
+  bindBack("/books");
   document.getElementById("practiceBtn").onclick = () => go("/practice");
   app().querySelectorAll("[data-target]").forEach((b) => b.onclick = () => go(b.dataset.target));
   app().querySelectorAll(".tag-pill").forEach((b) => b.onclick = () => go("/tag/" + encodeURIComponent(b.dataset.tag)));
@@ -1408,7 +1456,7 @@ function fmtDue(ms) {
 }
 function renderVocabDetail(id) {
   const w = VOCAB.find((x) => String(x.id) === String(id));
-  if (!w) { go("/lessons"); return; }
+  if (!w) { go(U.lessons()); return; }
   const p = S.progress[w.id] || { box: 0, seen: 0, correct: 0, wrong: 0, due: 0 };
   const acc = (p.correct + p.wrong) ? Math.round((p.correct / (p.correct + p.wrong)) * 100) : null;
   const srcs = vocabSources(w);
@@ -1457,7 +1505,7 @@ function renderVocabDetail(id) {
         <div class="vd-srcs">${srcHtml}</div>
       </div>` : "";
   app().innerHTML = `<div class="topbar-min">
-    <button class="icon-btn" aria-label="back" onclick="go('/lessons')"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="icon-btn" aria-label="back" onclick="go('${U.lessons()}')"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
     <span class="title">${esc(w.kanji || w.word)}</span>
     <span class="spacer"></span>
     <button class="icon-btn" id="editBtn" aria-label="edit" title="${esc(t("editWord"))}">${ICON.pencil}</button>
@@ -1483,7 +1531,7 @@ function renderVocabDetail(id) {
         ${right}
       </div>
     </div>`;
-  bindBack("/lessons");
+  bindBack(U.lessons());
   const sp = document.getElementById("vdSound"); if (sp) sp.onclick = () => playWord(w);
   const eb = document.getElementById("editBtn"); if (eb) eb.onclick = () => go("/word-edit/" + encodeURIComponent(id));
 
@@ -1520,7 +1568,7 @@ function renderVocabDetail(id) {
 async function renderVocabEdit(id) {
   const found = await findWordSet(id);
   const w = found ? found.word : VOCAB.find((x) => String(x.id) === String(id));
-  if (!w) { go("/lessons"); return; }
+  if (!w) { go(U.lessons()); return; }
   const readonly = !found; // bundled sets are view-only
   const srcs = vocabSources(w);
 
@@ -1652,7 +1700,7 @@ function renderIntro(no) {
       if (ch >= "\u4e00" && ch <= "\u9fff" && !seen.has(ch)) {
         seen.add(ch);
         const info = kanjiInfo(ch);
-        const link = `/kanji-lesson/${no}`;
+        const link = U.kanji(no);
         const kun = info?.kun?.[0]?.replace(/\..*/,"") || "";
         kanjiItems.push({ ch, info, link, kun });
       }
@@ -1671,7 +1719,7 @@ function renderIntro(no) {
       </div>
     </details>` : "";
 
-  app().innerHTML = `${topbarMin(title, "/lessons")}
+  app().innerHTML = `${topbarMin(title, U.lessons())}
     <div class="view intro">
       <div class="big">${esc(title)}</div>
       <div class="sub">${t("wordsN", ws.length)} · ${t("learnFirst")}</div>
@@ -1685,8 +1733,8 @@ function renderIntro(no) {
     </div>`;
   bindBack("/");
   app().querySelectorAll(".wl-tap").forEach((el) => el.onclick = () => go("/word/" + encodeURIComponent(el.dataset.id)));
-  document.getElementById("learnBtn").onclick = () => go("/learn/" + no);
-  document.getElementById("testBtn").onclick = () => go("/quiz/" + no);
+  document.getElementById("learnBtn").onclick = () => go(U.learn(no));
+  document.getElementById("testBtn").onclick = () => go(U.quiz(no));
 }
 
 /* Lesson filter state for tag view — persists across re-renders of same tag */
@@ -1729,7 +1777,7 @@ function renderTagIntro(tag, _scrollTop) {
       }).join("")}
     </div>` : "";
 
-  app().innerHTML = `${topbarMin(esc(tag), "/lessons")}
+  app().innerHTML = `${topbarMin(esc(tag), U.lessons())}
     <div class="view intro">
       <div class="big">${esc(tag)}</div>
       ${filterRow}
@@ -1739,7 +1787,7 @@ function renderTagIntro(tag, _scrollTop) {
       <div class="wordlist">${list}</div>
     </div>`;
 
-  bindBack("/lessons");
+  bindBack(U.lessons());
 
   // Restore scroll
   if (_scrollTop) app().parentElement?.scrollTo?.(0, _scrollTop);
@@ -1786,7 +1834,7 @@ function renderLearn(no) {
   if (LRN.idx >= LRN.order.length) return renderLearnDone(no);
   const w = LRN.order[LRN.idx];
   const pct = Math.round((LRN.idx / LRN.order.length) * 100);
-  app().innerHTML = `${topbarMin(`${t("lesson")} ${no}`, `/lesson/${no}`)}
+  app().innerHTML = `${topbarMin(`${t("lesson")} ${no}`, U.lesson(no))}
     <div class="session">
       <div class="sess-top"><button class="close-x icon-btn" id="closeX">${ICON.close}</button><div class="progress"><span style="width:${pct}%"></span></div></div>
       <div class="q-area">
@@ -1813,8 +1861,8 @@ function renderLearn(no) {
         <div class="center muted mt" style="font-size:.8rem">${t("learnProgress", LRN.idx + 1, LRN.order.length)}</div>
       </div>
     </div>`;
-  bindBack("/lesson/" + no);
-  document.getElementById("closeX").onclick = () => goBack("/lesson/" + no);
+  bindBack(U.lesson(no));
+  document.getElementById("closeX").onclick = () => goBack(U.lesson(no));
   document.getElementById("sp").onclick = () => playWord(w);
   const spBack = document.getElementById("spBack");
   if (spBack) spBack.onclick = (e) => { e.stopPropagation(); playWord(w); };
@@ -1855,7 +1903,7 @@ function renderLearnDone(no) {
       <button class="btn btn-block mt" id="homeBtn">${t("backHome")}</button>
     </div>`;
   bindBack("/");
-  document.getElementById("testBtn").onclick = () => go("/quiz/" + no);
+  document.getElementById("testBtn").onclick = () => go(U.quiz(no));
   document.getElementById("homeBtn").onclick = () => go("/");
 }
 
@@ -2091,7 +2139,7 @@ function wrtStartSingle(char, back) {
 /* Start write session for all kanji in a lesson */
 function wrtStartLesson(no, chars) {
   const pool = chars.map(c => kanjiPseudo(c));
-  WRT = { pool: shuffle([...pool]), idx: 0, revealed: false, back: `/kanji-lesson/${no}` };
+  WRT = { pool: shuffle([...pool]), idx: 0, revealed: false, back: U.kanji(no) };
   go("/write-session");
 }
 
@@ -2120,7 +2168,7 @@ function renderKanjiLessons() {
     const due = items.filter((i) => kanjiIsDue(i.char)).length;
     const pct = Math.round((learned / items.length) * 100);
     const preview = items.slice(0, 8).map((it) => `<span class="kll-prev${kanjiLearned(it.char) ? " ok" : ""}">${it.char}</span>`).join("");
-    return `<button class="kll-row" onclick="go('/kanji-lesson/${no}')">
+    return `<button class="kll-row" onclick="go('${U.kanji(no)}')">
       <div class="kll-left">
         <span class="kll-no">${t("lesson")} ${no}</span>
         <span class="kll-count">${learned}/${items.length} 漢字${due ? ` · ${due}↻` : ""}</span>
@@ -2153,7 +2201,7 @@ function renderKanjiLesson(no) {
         </div>
         <div class="kl-card-actions">
           ${info ? `<button class="kl-detail-btn" onclick="go('/kanji-detail/${encodeURIComponent(char)}')" aria-label="detail">詳</button>` : ""}
-          <button class="kl-prac-btn" onclick="wrtStartSingle('${char}','/kanji-lesson/${no}')" aria-label="practice">✏</button>
+          <button class="kl-prac-btn" onclick="wrtStartSingle('${char}','${U.kanji(no)}')" aria-label="practice">✏</button>
         </div>
       </div>
       <div class="kl-words">${wordChips}</div>
@@ -2826,7 +2874,7 @@ function sessTop() {
   const hearts = S.settings.strict ? `<span class="hearts">${Array.from({ length: 5 }, (_, i) => `<span class="${i < SESS.hearts ? "" : "lost"}">${ICON.heart}</span>`).join("")}</span>` : "";
   return `<div class="sess-top"><button class="icon-btn" id="closeX" aria-label="close">${ICON.close}</button><div class="progress"><span style="width:${pct}%"></span></div>${hearts}</div>`;
 }
-function quizBackRoute() { return SESS.opts.type === "practice" ? "/lessons" : SESS.opts.type === "tag" ? "/tag/" + encodeURIComponent(SESS.opts.tag) : "/lesson/" + SESS.opts.lesson; }
+function quizBackRoute() { return SESS.opts.type === "practice" ? U.lessons() : SESS.opts.type === "tag" ? "/tag/" + encodeURIComponent(SESS.opts.tag) : U.lesson(SESS.opts.lesson); }
 function quizTitle() { return SESS.opts.type === "practice" ? t("practice") : SESS.opts.type === "tag" ? SESS.opts.tag : `${t("lesson")} ${SESS.opts.lesson}`; }
 function renderQuestion() {
   if (SESS.idx >= SESS.queue.length) return renderResult();
@@ -3255,7 +3303,7 @@ async function boot() {
   }
 }
 // Re-load the active set's words, then navigate home.
-async function switchSet(id) { SETSREG.active = id; saveSetsReg(); await loadVocab(); go("/lessons"); }
+async function switchSet(id) { SETSREG.active = id; saveSetsReg(); await loadVocab(); go(U.lessons()); }
 
 // Add a vocab entry handed off from lumina (deep-link #add=...). Accumulates in
 // a dedicated "From Lumina" set. If the word is already there, its details and

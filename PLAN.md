@@ -2,7 +2,9 @@
 
 A mobile-first, **Duolingo-style** web app to help classmates learn **Minna no Nihongo N5** vocabulary — flashcards, quizzes, listening, and progress tracking. Static site, no backend, free to host (GitHub Pages).
 
-> Status: planning. Numbers & Time trainer already built (`index.html`). This plan covers the **Vocabulary** module, which becomes the main app; Numbers & Time becomes one node on the path.
+> **Historical document (Oct 2025).** This is the original plan; the app has since grown well beyond it (kanji, writing practice, journal, lumina link). For how the code is organised today read the MAP at the top of `app.js` and `CLAUDE.md`.
+>
+> Original status: planning. Numbers & Time trainer already built (`index.html`). This plan covers the **Vocabulary** module, which becomes the main app; Numbers & Time becomes one node on the path.
 
 ---
 

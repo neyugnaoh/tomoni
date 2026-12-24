@@ -4,7 +4,7 @@
  * - shell:  stale-while-revalidate (fast load, updates next visit)
  * Bump VERSION when you change cached shell files.
  */
-const VERSION = "jl-v56";
+const VERSION = "jl-v57";
 const KVG_CACHE = "jl-kanjivg"; // stroke-order SVGs: immutable, survive version bumps
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./reading.js",

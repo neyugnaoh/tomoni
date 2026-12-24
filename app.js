@@ -36,6 +36,7 @@ const ICON = {
   sound: `<svg class="ico" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" class="ico-fill"/><path d="M9 8.5a5 5 0 010 7"/><path d="M12.5 6a9 9 0 010 12"/><path d="M16 3.5a13 13 0 010 17"/></svg>`,
   next: `<svg class="ico" viewBox="0 0 24 24"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></svg>`,
   back: `<svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>`,
+  home: `<svg class="ico" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v9h4v-5h4v5h4v-9"/></svg>`,
   close: `<svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
   settings: `<svg class="ico" viewBox="0 0 24 24"><path d="M3 7.5h9M16.5 7.5H21M3 16.5h4.5M12 16.5H21"/><circle cx="14" cy="7.5" r="2.3"/><circle cx="9.5" cy="16.5" r="2.3"/></svg>`,
   streak: `<svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 8v8M11 8v8M14 8v8" stroke-width="1.3"/><path d="M6.5 15.8l11-6.5" stroke-width="1.3"/></svg>`,
@@ -797,11 +798,38 @@ function cycleTheme() {
 }
 const THEME_ICON = { paper: "☀", dark: "●", eink: "◻", pencil: "✏" };
 
+/* Desktop sidebar (≥900px, hidden by CSS on phones). Rendered on every route change. */
+function sideNavItems() {
+  return [
+    ["home", "/", ICON.home, L3("Trang chủ", "Home", "ホーム")],
+    ["review", "/review", "復", t("dashReview")],
+    ["books", "/books", "語", L3("Sách & từ vựng", "Books & vocab", "教材・語彙")],
+    ["kanji", "/kanji", "字", t("areaKanji")],
+    ["numbers", "/numbers", "数", t("dashNumbers")],
+    ["journal", "/journal", "記", t("journal")],
+    ["settings", "/settings", ICON.settings, t("settings")],
+  ];
+}
+function sideNavActive(h) {
+  if (h === "/" || h === "") return "home";
+  if (/^\/(review|numbers|journal|settings)/.test(h)) return h.split("/")[1];
+  if (/^\/(kanji|write)/.test(h)) return "kanji";
+  return "books";
+}
+function renderSideNav(h) {
+  const el = document.getElementById("sidenav"); if (!el) return;
+  const act = sideNavActive(h);
+  el.innerHTML = `<div class="sn-brand" onclick="go('/')">${ICON.seal}<span>${t("brand")}</span></div>` +
+    sideNavItems().map(([id, route, ico, label]) => `<button class="sn-item${id === act ? " on" : ""}" onclick="go('${route}')"><span class="sn-ico">${ico}</span><span>${esc(label)}</span></button>`).join("") +
+    `<div class="sn-foot"><button class="sn-item" onclick="cycleTheme()"><span class="sn-ico">${THEME_ICON[THEME] || "◑"}</span><span>${t("theme")}</span></button></div>`;
+}
+
 function route() {
   const h0 = location.hash.replace(/^#/, "") || "/";
   const redirect = legacyToBook(h0);
   if (redirect) { location.replace("#" + redirect); return; }   // hashchange re-enters route()
   navTrack();
+  renderSideNav(h0);
   const h = h0;
   let m;
   if ((m = h.match(/^\/book\/([a-z0-9-]+)(\/.*)?$/))) return routeBook(m[1], m[2] || "");
@@ -843,7 +871,7 @@ function allDue() { return VOCAB.filter((w) => isDue(w.id)); }
 function hubHeader() {
   const streak = S.stats.streak || 0, xp = S.stats.xp || 0;
   return `<div class="dash"><div class="dash-bar">
-      <span class="brand">${ICON.seal}${t("brand")}</span>
+      <span class="brand" onclick="go('/')">${ICON.seal}${t("brand")}</span>
       <span class="spacer"></span>
       <span class="stat streak">${ICON.streak}${streak}</span>
       <span class="stat xp">${ICON.xp}${xp}</span>
@@ -854,7 +882,7 @@ function bindHub() { const s = document.getElementById("settingsBtn"); if (s) s.
 // bindBack is kept as a no-op — back routes are now baked into topbarMin's inline onclick.
 function bindBack() {}
 function topbarMin(title, back = "/") {
-  return `<div class="topbar-min"><button class="icon-btn" aria-label="back" onclick="goBack('${back}')">${ICON.back}</button><span class="title">${esc(title)}</span><span class="spacer"></span><button class="icon-btn topbar-theme-btn" aria-label="theme" onclick="cycleTheme()" id="topbarThemeBtn">${THEME_ICON[THEME] || "◑"}</button></div>`;
+  return `<div class="topbar-min"><button class="icon-btn" aria-label="back" onclick="goBack('${back}')">${ICON.back}</button><span class="title">${esc(title)}</span><span class="spacer"></span><button class="icon-btn topbar-home-btn" aria-label="home" onclick="go('/')">${ICON.home}</button><button class="icon-btn topbar-theme-btn" aria-label="theme" onclick="cycleTheme()" id="topbarThemeBtn">${THEME_ICON[THEME] || "◑"}</button></div>`;
 }
 
 /* -------------------------------------------------------------------- HUB (home) */
@@ -905,14 +933,40 @@ function renderHub() {
   const nx = hubNext();
   const nextHtml = nx.length ? `<button class="next-card" data-nx="0"><span class="next-ico">${nx[0].ico}</span><span class="next-txt"><small>${L3("Tiếp theo", "Up next", "次はこれ")}</small><b>${esc(nx[0].title)}</b>${nx[0].sub ? `<small>${esc(nx[0].sub)}</small>` : ""}</span><span class="area-arrow">${ICON.next}</span></button>
       ${nx.length > 1 ? `<div class="next-chips">${nx.slice(1).map((a, i) => `<button class="next-chip" data-nx="${i + 1}"><span>${a.ico}</span>${esc(a.title)}</button>`).join("")}</div>` : ""}` : "";
+  const learned = VOCAB.filter((w) => (S.progress[w.id]?.box || 0) >= 4).length;
+  const dueN = allDue().length;
+  const tile = (n, label) => `<div class="hh-tile"><b>${n}</b><small>${esc(label)}</small></div>`;
+  const features = [
+    ["語", L3("Học theo giáo trình", "Learn by the book", "教科書で学ぶ"), L3("Lộ trình từng bài của Minna no Nihongo, có học thẻ và kiểm tra.", "A lesson-by-lesson path through Minna no Nihongo, with flashcards and quizzes.", "みんなの日本語を課ごとに。カードとテスト付き。")],
+    ["復", L3("Ôn tập ngắt quãng", "Spaced review", "間隔反復"), L3("Từ đến hạn được nhắc lại đúng lúc để nhớ lâu.", "Words come back right when you are about to forget them.", "忘れる頃にちょうど復習。")],
+    ["字", L3("Kanji & nét viết", "Kanji & stroke order", "漢字と筆順"), L3("N5 theo nhóm, tập viết từng nét ngay trên màn hình.", "N5 grouped by theme, with on-screen stroke-order writing practice.", "N5をグループ別に。画面上で筆順練習。")],
+    ["耳", L3("Luyện nghe", "Listening practice", "聴解"), L3("Bài nghe 問題 với tua, tốc độ và lặp lại.", "問題 listening drills with skip, speed and loop.", "問題の聴解。スキップ・速度・ループ対応。")],
+    ["▶", L3("Lưu từ từ video", "Save words from videos", "動画から単語保存"), L3("Chọn từ trong Lumina, một chạm là có trong Tomoni.", "Pick a word in Lumina and it lands in Tomoni with one tap.", "Luminaで選ぶだけでTomoniに追加。")],
+    ["◌", L3("Ngoại tuyến, dữ liệu của bạn", "Offline, your data", "オフライン・端末内保存"), L3("Không cần tài khoản hay máy chủ; tiến độ nằm trên thiết bị.", "No account or server; your progress stays on your device.", "アカウント不要。進捗は端末内に保存。")],
+  ];
+  const hero = `<section class="hub-hero">
+      <div class="hh-copy">
+        <div class="hh-eyebrow">共に · Tomoni</div>
+        <h1>${L3("Học tiếng Nhật, cùng nhau từng bước.", "Learn Japanese, one step at a time.", "日本語を、一歩ずつ、一緒に。")}</h1>
+        <p>${L3("Từ vựng, kanji, nghe và ôn tập — gói gọn trong một ứng dụng nhẹ, chạy ngoại tuyến.", "Vocabulary, kanji, listening and review in one light, offline-first app.", "語彙・漢字・聴解・復習をひとつの軽いアプリで。")}</p>
+        ${nx.length ? `<button class="btn btn-ink btn-lg hh-cta" data-nx="0">${esc(nx[0].title)} ${ICON.next}</button>` : ""}
+      </div>
+      <div class="hh-tiles">
+        ${tile(S.stats.streak || 0, L3("ngày liên tiếp", "day streak", "連続日数"))}${tile(S.stats.xp || 0, "XP")}${tile(learned, L3("từ đã thuộc", "words learned", "習得語"))}${tile(dueN, L3("đến hạn ôn", "due now", "復習待ち"))}
+      </div>
+    </section>`;
+  const showcase = `<section class="hub-features"><div class="section-head">${L3("Bên trong Tomoni", "Inside Tomoni", "Tomoniでできること")}</div>
+      <div class="hf-grid">${features.map(([k, h, d]) => `<div class="hf-card"><span class="hf-ico">${k}</span><b>${esc(h)}</b><p>${esc(d)}</p></div>`).join("")}</div></section>`;
   app().innerHTML = `${hubHeader()}
-    <div class="view">
-      ${nextHtml}
+    <div class="view hub">
+      ${hero}
+      <div class="hub-mobile-only">${nextHtml}</div>
       <div class="goal">
         <div class="ring" style="--p:${pct}"><span class="ring-dot"></span></div>
         <div><div class="g-main">${pct >= 100 ? t("goalDone") : t("dailyGoal")}</div><div class="g-sub">${dx} / ${goal} ${t("xpToday")}</div></div>
       </div>
       <div class="areas">${cards}</div>
+      ${showcase}
     </div>`;
   bindHub();
   app().querySelectorAll("[data-nx]").forEach((b) => b.onclick = () => nx[Number(b.dataset.nx)].run());

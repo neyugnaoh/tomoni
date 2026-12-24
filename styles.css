@@ -1238,3 +1238,57 @@ html[data-theme="eink"] .kll-prev.ok { text-decoration: underline; }
 .ex-player { text-align: center; display: flex; flex-direction: column; gap: 1rem; }
 .ex-ctl { display: flex; gap: .6rem; justify-content: center; }
 .ex-ctl .btn.on { background: var(--indigo); color: var(--on-accent); }
+
+/* ===================================================== desktop shell (≥900px)
+ * Phones: unchanged single column. Desktop: left sidebar + wider content + hub showcase. */
+#sidenav { display: none; }
+.hub-hero, .hub-features { display: none; }
+.topbar-home-btn { display: inline-grid; }
+.brand { cursor: pointer; }
+@media (min-width: 900px) {
+  :root { --maxw: 860px; }
+  body { --side: 232px; }
+  #sidenav { display: flex; flex-direction: column; gap: .2rem; position: fixed; inset: 0 auto 0 0; width: var(--side); padding: 1rem .7rem; background: var(--card); border-right: 1px solid var(--line); z-index: 20; overflow-y: auto; }
+  #app { margin-left: var(--side); }
+  #toast { left: calc(50% + var(--side) / 2); }
+  .sn-brand { display: flex; align-items: center; gap: .55rem; font-family: var(--mincho); font-weight: 700; font-size: 1.25rem; padding: .4rem .7rem 1rem; cursor: pointer; }
+  .sn-brand .seal { width: 26px; height: 26px; color: var(--vermilion); }
+  .sn-item { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .65rem .8rem; border: none; background: none; border-radius: 10px; font: inherit; font-weight: 600; color: var(--gray); text-align: left; cursor: pointer; }
+  .sn-item:hover { background: var(--line-soft); color: var(--ink); }
+  .sn-item.on { background: color-mix(in srgb, var(--indigo) 14%, var(--card)); color: var(--ink); }
+  .sn-ico { width: 1.6rem; text-align: center; font-family: var(--mincho); font-size: 1.15rem; display: inline-grid; place-items: center; }
+  .sn-ico .ico { width: 1.25rem; height: 1.25rem; }
+  .sn-foot { margin-top: auto; }
+  .topbar-home-btn { display: none; }   /* sidebar has Home */
+  .dash-bar { display: none; }          /* sidebar/hero carry brand + stats */
+  .dash { border-bottom: none; position: static; }
+  .view { padding: 1.6rem 1.8rem 4rem; }
+  .session { max-width: 600px; }
+
+  /* wider pages use the space */
+  .wordlist, .kl-cards, .ex-list, .book-list { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+  .wordlist > *, .kl-cards > * { margin: 0; }
+
+  /* hub = showcase */
+  .view.hub { max-width: 1040px; }
+  .hub-hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 2rem; align-items: center; padding: 1.2rem 0 2rem; }
+  .hh-eyebrow { font-family: var(--mincho); color: var(--vermilion); font-weight: 700; letter-spacing: .08em; margin-bottom: .5rem; }
+  .hub-hero h1 { font-family: var(--mincho); font-size: clamp(1.9rem, 3.4vw, 2.7rem); line-height: 1.2; margin: 0 0 .8rem; }
+  .hub-hero p { color: var(--gray); font-size: 1.05rem; max-width: 34em; margin: 0 0 1.3rem; }
+  .hh-cta { display: inline-flex; align-items: center; gap: .6rem; width: auto; padding-inline: 1.6rem; }
+  .hh-cta .ico { width: 1.1rem; height: 1.1rem; }
+  .hh-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+  .hh-tile { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 1.1rem 1.2rem; }
+  .hh-tile b { display: block; font-family: var(--mincho); font-size: 2rem; line-height: 1.1; }
+  .hh-tile small { color: var(--gray); }
+  .hub-mobile-only { display: none; }
+  .view.hub .areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .9rem; }
+  .view.hub .areas { align-items: stretch; grid-auto-rows: 84px; }
+  .view.hub .goal { max-width: 420px; }
+  .hub-features { display: block; margin-top: 2.4rem; }
+  .hf-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: .6rem; }
+  .hf-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 1.2rem; }
+  .hf-card p { color: var(--gray); font-size: .92rem; margin: .35rem 0 0; }
+  .hf-ico { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 10px; background: color-mix(in srgb, var(--indigo) 14%, var(--card)); font-family: var(--mincho); font-size: 1.25rem; margin-bottom: .7rem; }
+}
+@media (min-width: 900px) and (max-width: 1099px) { .hub-hero { grid-template-columns: 1fr; } .hf-grid { grid-template-columns: 1fr 1fr; } }

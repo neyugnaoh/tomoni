@@ -64,3 +64,7 @@ clicking through the app (no real layout, canvas, audio or IndexedDB).
 - At runtime audio comes from IndexedDB `jl-audio` (user imports the .m4a files in the lesson's Exercises tab, per device) or, on the dev server, from `exercises-local/`. The SW deliberately bypasses `/exercises-local/`.
 - Routes: `/book/<slug>/lesson/n/exercises` (list + import) and `.../exercise/<id>` (player: ±5s, speed, loop, mark done). Progress: `S.exercises`, prefs `S.exPrefs`.
 - Not done yet: transcripts, more exercise kinds beyond 問題 listening.
+
+## Desktop shell
+- ≥900px: fixed left sidebar (`#sidenav`, `renderSideNav()` runs in `route()`), `--maxw` 860px, 2-column lists, and the hub becomes a showcase (`.hub-hero`, `.hub-features`; both `display:none` on phones). Phones keep the single column + a Home button in `topbarMin`.
+- Screenshot check without the Chrome extension: `python3 -m http.server 8765` + `Google Chrome --headless=new --window-size=1360,1000 --screenshot=out.png URL` (headless can't go below ~500px wide).

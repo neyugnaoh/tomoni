@@ -22,7 +22,10 @@ const check = (name, code, pred) => {
 (async () => {
   await h.tick();
   check("vocab loaded", 'typeof VOCAB !== "undefined" && VOCAB.length', (n) => n > 500);
-  view("hub", "renderHub()", ["next-card", "Kanji"]);
+  view("hub", "renderHub()", ["next-card", "Kanji", "hub-hero", "hf-card", "hh-tile"]);
+  view("side nav", "renderSideNav('/books');document.getElementById('sidenav').innerHTML", []);
+  check("side nav active item", "[sideNavActive('/'),sideNavActive('/book/x/lesson/1'),sideNavActive('/kanji-group/a'),sideNavActive('/write'),sideNavActive('/settings')]", (r) => r.join() === "home,books,kanji,kanji,settings");
+  view("home button in topbar", "renderLessons()", ["topbar-home-btn"]);
   view("lessons", "renderLessons()", ["lcell"]);
   view("intro", "renderIntro(1)", ["ltabs", "goBack"]);
   view("kanji hub", "renderKanjiHub()", ["kh-group-card"]);

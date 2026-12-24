@@ -407,7 +407,7 @@ ruby rt { font-family: var(--mincho); font-size: .62em; color: var(--gray); lett
 .lfc-sound { color: var(--indigo); margin-top: .15rem; }
 /* Learn-card image: full image shown (never cropped), full inner width, padded
    from the card edges, capped height, no distortion. */
-.learn-pic { width: 100%; height: auto; max-height: 320px; margin-bottom: .4rem;
+.learn-pic { width: auto; max-width: 100%; height: auto; max-height: min(30vh, 220px); margin: 0 auto .2rem;
   object-fit: contain; border-radius: 12px; border: 1px solid var(--line); background: #fff; display: block; }
 
 /* maru / batsu overlay */

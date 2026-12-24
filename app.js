@@ -1796,14 +1796,18 @@ function renderLearn(no) {
   document.getElementById("prevBtn").onclick = () => { if (LRN.idx > 0) { LRN.idx--; LRN.flipped = false; renderLearn(no); } };
   document.getElementById("nextBtn").onclick = () => { srsUpdate(w.id, true); LRN.idx++; LRN.flipped = false; save(); renderLearn(no); };
 
-  // Sync wrap height so back face doesn't get clipped (both faces in DOM simultaneously).
-  requestAnimationFrame(() => {
+  // Sync card height so the back face (absolutely positioned) never spills over
+  // the buttons below. Re-run once the image has loaded — its height is 0 before.
+  const syncLfc = () => {
     const lfc = document.getElementById("lfc");
     if (!lfc) return;
     const front = lfc.querySelector(".lfc-front");
     const back = lfc.querySelector(".lfc-back");
     if (front && back) lfc.style.minHeight = Math.max(front.scrollHeight, back.scrollHeight) + "px";
-  });
+  };
+  requestAnimationFrame(syncLfc);
+  const lpic = document.querySelector(".learn-pic");
+  if (lpic) { if (lpic.complete) syncLfc(); else { lpic.addEventListener("load", syncLfc); lpic.addEventListener("error", syncLfc); } }
 
   const lfc = document.getElementById("lfc");
   if (lfc) {
